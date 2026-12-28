@@ -8,7 +8,10 @@ const FOLDER='application/vnd.google-apps.folder',DOC='application/vnd.google-ap
 export const FILES={folder:'FoodVault',data:'FoodVault-Daten.json',readable:'FoodVault Nährwerte',inbox:'FoodVault Vorschläge'};
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}};
 const put=(k,v)=>v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v));
-export const driveConfig=()=>get(CONFIG)||{};
+// Öffentliche Kennung dieser Installation (kein Geheimnis). Gilt nur für die unten genannte Adresse; andere Kopien brauchen eine eigene.
+const DEFAULTS={'https://ytr7n6kyks-cmyk.github.io/foodvault/':'681328334017-0pbv6v2mmdhrdonuj8il89l2edjcc0an.apps.googleusercontent.com'};
+export const builtInClientId=()=>DEFAULTS[redirectUri()]||null;
+export const driveConfig=()=>{const c=get(CONFIG)||{};return c.clientId||!globalThis.location||!builtInClientId()?c:{clientId:builtInClientId(),...c};};
 const update=patch=>put(CONFIG,{...driveConfig(),...patch});
 export const redirectUri=()=>new URL('./',location.href).href.split(/[?#]/)[0];
 export const hasToken=()=>{const t=get(TOKEN);return !!t&&t.expires>Date.now()+30000;};
