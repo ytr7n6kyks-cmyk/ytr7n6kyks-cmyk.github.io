@@ -10,7 +10,7 @@ export function attachMealEntry(form){
 export function readMealEntry(form,record){const f=new form.ownerDocument.defaultView.FormData(form);record.mealMode=f.get('mealMode');if(record.mealMode==='direct'){record.nutritionBasis=f.get('nutritionBasis');record.portionName=record.nutritionBasis==='portion'?f.get('portionName').trim():'';record.portionWeight=number(f.get('portionWeight'));record.pieceCount=number(f.get('pieceCount'));record.nutrients=Object.fromEntries(Object.keys(nutrients).map(k=>[k,number(f.get(k))]));record.ingredients=[];record.portions=[];delete record.unit;delete record.endWeight;}else{delete record.portionWeight;delete record.pieceCount;delete record.nutritionBasis;delete record.portionName;delete record.nutrients;}return record;}
 
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const format=v=>v==null?'unbekannt':new Intl.NumberFormat('de-DE',{maximumFractionDigits:4}).format(v);
+const format=v=>v==null?'unbekannt':new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(v);
 export function mealDerivedDisplay(r){
  if(r.type!=='meal'||r.mealMode!=='direct')return '';
  const c=calculate(r),sections=[];

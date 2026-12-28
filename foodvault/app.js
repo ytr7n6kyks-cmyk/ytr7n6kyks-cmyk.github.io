@@ -1,6 +1,6 @@
 import {ingredientOptionsHTML} from './recipe-options.js';
 import {installNext} from './next.js';
-import {plausibleWarnings,possibleDuplicates,outdatedIngredients,recordSyncLabel,undoChanges,localData,setupFormHelpers,mountQuantityCalculator,backupDue,macroBar,exact} from './usability.js';
+import {plausibleWarnings,possibleDuplicates,outdatedIngredients,recordSyncLabel,undoChanges,localData,setupFormHelpers,mountQuantityCalculator,backupDue,macroBar,shown} from './usability.js';
 import {readBarcodeImage,validEAN} from './barcode.js';
 import {categoryIcon,attachCategorySuggestion,categoryTone,groupByCategory,categoryCorrections} from './categories.js';
 import {mealEntryFields,attachMealEntry,readMealEntry,mealDerivedDisplay} from './meal-entry.js';
@@ -19,7 +19,7 @@ const workspace=()=>localData(localStorage,owner||'local');
 let offlineReady=false;let photoCleanup=null;let waitingWorker=null;
 let state,view='home',kind='',sort='category',query='',category='',favorites=false,archived=false,owner,cloud={status:'idle',message:''},draft,importData;
 const demo=!!window.FOODVAULT_DEMO;
-const fmt=v=>v===null||v===undefined?'unbekannt':new Intl.NumberFormat('de-DE',{maximumFractionDigits:4}).format(v);
+const fmt=v=>v===null||v===undefined?'unbekannt':new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(v);
 const date=v=>v?new Date(v).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'—';
 const short=v=>v==null?'–':new Intl.NumberFormat('de-DE',{maximumFractionDigits:1}).format(v);
 const btn=(action,label,style='secondary',extra='')=>`<button class="btn ${style}" data-action="${action}" ${extra}>${label}</button>`;
@@ -103,7 +103,7 @@ function settings(){
  return `<section class="section"><h2>Deine Daten</h2><div class="panel">${drive}${item('Sicherung','Komplette Datei mit allen Einträgen und Versionen.<br>Zuletzt: '+date(workspace().read().lastBackup),'export-json','Sichern')}${item('Import','JSON oder CSV. Du siehst vorher, was übernommen wird.','import','Datei wählen')}${item('Tabelle','Alle Einträge als CSV.','export-csv','Exportieren')}</div></section>
  <section class="section"><h2>ChatGPT und Claude</h2><div class="panel">${item('Anweisung für den Chat','Erklärt der KI, wie sie deine Nährwerte liest und Vorschläge ablegt.','prompt','Öffnen')}${item('Nährwerte als Datei','Zum Hochladen, falls der Chat keinen Zugriff auf dein Drive hat.','export-chat','Exportieren')}</div></section>
  <section class="section"><h2>Darstellung</h2><div class="panel">${item('Farbschema',light?'Hell':'Dunkel','theme',light?'Dunkel':'Hell')}${item('Textgröße',document.body.classList.contains('large-text')?'Groß':'Normal','text-size',document.body.classList.contains('large-text')?'Normal':'Größer')}</div></section>
- <section class="section"><h2>Über FoodVault</h2><div class="panel"><div class="setting-row"><div><b>Offline nutzen</b><small>${demo?'In der installierten App verfügbar.':offlineReady?'Bereit. Die App funktioniert auch ohne Internet.':'Wird vorbereitet. Bitte die App einmal mit Internet geöffnet lassen.'}</small></div></div>${demo?'':`<div class="setting-row"><div><b>Anleitung</b><small>Installation, Google Drive und alle Funktionen.</small></div><a class="btn secondary" href="./anleitung.html">Öffnen</a></div>`}<div class="setting-row"><div><b>Version 2.1</b><small>FoodVault speichert keine Mahlzeiten. Dein Tracking bleibt im Chat.</small></div></div></div></section>`;
+ <section class="section"><h2>Über FoodVault</h2><div class="panel"><div class="setting-row"><div><b>Offline nutzen</b><small>${demo?'In der installierten App verfügbar.':offlineReady?'Bereit. Die App funktioniert auch ohne Internet.':'Wird vorbereitet. Bitte die App einmal mit Internet geöffnet lassen.'}</small></div></div>${demo?'':`<div class="setting-row"><div><b>Anleitung</b><small>Installation, Google Drive und alle Funktionen.</small></div><a class="btn secondary" href="./anleitung.html">Öffnen</a></div>`}<div class="setting-row"><div><b>Version 2.1.1</b><small>FoodVault speichert keine Mahlzeiten. Dein Tracking bleibt im Chat.</small></div></div></div></section>`;
 }
 function driveSetup(){
  if(demo){$('#modal').close();toast('In dieser Vorschau lässt sich Google Drive nicht verbinden.');return;}
@@ -132,7 +132,7 @@ async function submitRecord(form){const f=new FormData(form),inboxKey=draft._inb
  if(r.type==='recipe')r.endWeight=number(f.get('endWeight'));
  validate(r);const warnings=plausibleWarnings(r.nutrients||{},r.type==='food'?r.unit==='g':r.nutritionBasis==='100g');if(form.elements.confirmed.required&&!form.elements.confirmed.checked)throw Error('Bitte bestätigen, dass du die Angaben geprüft hast.');if(warnings.length&&!await ask(warnings.join(' ')+' Trotzdem speichern?','Speichern'))return;const dups=possibleDuplicates(r,state.records);if(!draft.version&&dups.length&&!await ask('Ähnlich gibt es schon: '+dups.map(x=>x.name).join(', ')+'. Trotzdem als eigenen Eintrag speichern?','Speichern'))return;
  const previous=state.records.find(x=>x.id===r.id);await save(r,draft.version);if(inboxKey)await markHandled(inboxKey);if(previous)lastUndo=[{before:structuredClone(previous),afterVersion:r.version}];clearSavedDraft();$('#modal').close();await refresh();if(previous)showUndo('Änderung gespeichert.');else toast('Gespeichert.');startSync();}
-const valueList=n=>`<div class="nutrient-list">${Object.entries(nutrients).map(([k,l])=>`<div class="nutrient"><span>${l}</span><strong>${n?.[k]==null?'unbekannt':exact(n[k])+(k==='kcal'?' kcal':' g')}</strong></div>`).join('')}</div>`;
+const valueList=n=>`<div class="nutrient-list">${Object.entries(nutrients).map(([k,l])=>`<div class="nutrient"><span>${l}</span><strong>${n?.[k]==null?'unbekannt':shown(n[k])+(k==='kcal'?' kcal':' g')}</strong></div>`).join('')}</div>`;
 /** Lesbare Zusammenfassung statt technischer Rohdaten. */
 function overview(r){let n=null;try{n=primaryNutrition(r);}catch{}return `${r.type==='category'?'':`<p class="photo-privacy">${esc([r.brand,r.category,nutritionLabel(r)].filter(Boolean).join(' · '))}</p>${valueList(n)}`}${r.ingredients?.length?`<p class="photo-privacy">Zutaten: ${r.ingredients.map(i=>esc(fmt(i.amount)+' '+i.unit+' '+i.snapshot.name)).join(', ')}</p>`:''}<p class="photo-privacy">Quelle: ${esc(sourceTypes[r.source.type])}${r.source.detail?' · '+esc(r.source.detail):''}</p>`;}
 async function detail(id){

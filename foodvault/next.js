@@ -1,6 +1,6 @@
 import {selectedVariant,variantText} from './recipe-options.js';
 import {nutrients,number,calculate,primaryNutrition,nutritionLabel,snapshot,search,duplicateOf,validate} from './core.js';
-import {outdatedIngredients,exact} from './usability.js';
+import {outdatedIngredients,shown} from './usability.js';
 const labels={kcal:'(?:Kalorien|kcal)',protein:'(?:Eiwei[ßs]+|Protein)',carbs:'Kohlenhydrate',sugar:'(?:davon\\s+)?Zucker',fat:'Fett(?!säuren)',saturated:'(?:davon\\s+)?gesättigte(?:\\s+Fettsäuren)?',fiber:'Ballaststoffe',salt:'Salz'};
 export function textEntry(text,type='food'){
  if(text.length>30000)throw Error('Text zu lang (maximal 30.000 Zeichen).');
@@ -23,7 +23,7 @@ export function installNext(ctx){
 
  function base(type){return {id:crypto.randomUUID(),type,name:'',brand:'',category:'',subcategory:'',synonyms:[],portions:[],unit:'g',state:'unspecified',nutrients:Object.fromEntries(Object.keys(nutrients).map(k=>[k,null])),ingredients:[],source:{type:'unknown',detail:''},version:0,createdAt:new Date().toISOString(),archived:false,favorite:false};}
  function openDraft(r){edit(r.type,r.version?r.id:undefined,{record:r,fields:{}},'assist-'+r.id);ctx.notifyDraftChange();}
- const summary=r=>{const n=primaryNutrition(r)||{};return `<div class="nutrient-list">${Object.entries(nutrients).map(([k,l])=>`<div class="nutrient"><span>${l}</span><strong>${n[k]==null?'unbekannt':exact(n[k])+(k==='kcal'?' kcal':' g')}</strong></div>`).join('')}</div>`;};
+ const summary=r=>{const n=primaryNutrition(r)||{};return `<div class="nutrient-list">${Object.entries(nutrients).map(([k,l])=>`<div class="nutrient"><span>${l}</span><strong>${n[k]==null?'unbekannt':shown(n[k])+(k==='kcal'?' kcal':' g')}</strong></div>`).join('')}</div>`;};
  async function inboxModal(){
   if(!ctx.driveConnected()){modal('Vorschläge',`<p class="sub">ChatGPT, Claude oder du legen neue Einträge in ein Dokument in deinem Google Drive. Hier prüfst du sie und entscheidest, was gespeichert wird.</p><p class="notice">Dafür muss Google Drive verbunden sein.</p><div class="actions">${btn('drive-setup','Google Drive verbinden','')}</div>`);return;}
   modal('Vorschläge','<p role="status" class="loading-line">Vorschläge werden geladen …</p>');
