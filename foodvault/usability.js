@@ -34,11 +34,16 @@ export function setupFormHelpers(form,record,records,{persist,onError}){
  form.addEventListener('invalid',e=>{e.target.closest('details')?.setAttribute('open','');},true);
  update();return {capture,update,restore:s=>{restoreDraftFields(form,s);details.open=true;if(s.photoBasisUnresolved){const label=d.createElement('label');label.className='notice warn draft-basis-check';label.innerHTML='<input type="checkbox" required> Ich habe geprüft, dass die eingegebenen Nährwerte tatsächlich für 100 g/ml gelten. Der Fotobezug war im Entwurf noch offen.';warnings.before(label);}update();},dispose(){form.removeEventListener('input',capture);form.removeEventListener('change',capture);form.removeEventListener('vault-form-change',capture);}};
 }
+// Bereich des Schiebereglers. Größere eingetippte Mengen erweitern ihn, statt gekappt zu werden.
+export function sliderRange(unit,amount=0){const weight=['g','ml'].includes(unit);let max=weight?500:unit==='piece'?10:4;if(Number.isFinite(amount)&&amount>max){const grid=weight?(amount>1000?500:100):1;max=Math.ceil(amount/grid)*grid;}return {max,step:weight?(max>1000?10:5):unit==='piece'?.5:.25};}
 export function mountQuantityCalculator(container,r,onCopy){
  const modes=quantityModes(r);if(!modes.length)return;const d=container.ownerDocument,w=d.defaultView;
  const start=['g','ml'].includes(modes[0].unit)?100:1;
- container.innerHTML=`<div class="calc-input"><label><span>Menge</span><input data-quantity inputmode="decimal" autocomplete="off" value="${start}"></label><label><span>Einheit</span><select data-quantity-unit>${modes.map(m=>`<option value="${m.unit}">${escape(m.label)}</option>`).join('')}</select></label></div><div class="calc-quick" data-quick-portions></div><div data-quantity-output aria-live="polite"></div><button type="button" class="btn calc-copy" data-copy-reference>Für ChatGPT oder Claude kopieren</button><p data-copy-status role="status"></p>`;
- const amount=container.querySelector('[data-quantity]'),unit=container.querySelector('[data-quantity-unit]'),output=container.querySelector('[data-quantity-output]'),copy=container.querySelector('[data-copy-reference]'),quick=container.querySelector('[data-quick-portions]');let text='';
+ container.innerHTML=`<div class="calc-input"><label><span>Menge</span><input data-quantity inputmode="decimal" autocomplete="off" value="${start}"></label><label><span>Einheit</span><select data-quantity-unit>${modes.map(m=>`<option value="${m.unit}">${escape(m.label)}</option>`).join('')}</select></label></div><div class="calc-slider"><input type="range" data-quantity-slider min="0" aria-label="Menge einstellen"><span aria-hidden="true"><i>0</i><i data-slider-max></i></span></div><div class="calc-quick" data-quick-portions></div><div data-quantity-output aria-live="polite"></div><button type="button" class="btn calc-copy" data-copy-reference>Für ChatGPT oder Claude kopieren</button><p data-copy-status role="status"></p>`;
+ const amount=container.querySelector('[data-quantity]'),unit=container.querySelector('[data-quantity-unit]'),output=container.querySelector('[data-quantity-output]'),copy=container.querySelector('[data-copy-reference]'),quick=container.querySelector('[data-quick-portions]'),slider=container.querySelector('[data-quantity-slider]'),sliderMax=container.querySelector('[data-slider-max]');let text='';
+ const unitName=()=>['g','ml'].includes(unit.value)?unit.value:unit.selectedOptions[0].textContent;
+ const fill=()=>slider.style.setProperty('--fill',Number(slider.value)/Number(slider.max)*100+'%');
+ const placeSlider=()=>{const a=Number(amount.value.replace(',','.'));if(!amount.value.trim()||!Number.isFinite(a)||a<0)return;const {max,step}=sliderRange(unit.value,a);slider.max=max;slider.step=step;slider.value=a;slider.setAttribute('aria-valuetext',amount.value.trim()+' '+unitName());sliderMax.textContent=exact(max)+(['g','ml'].includes(unit.value)?' '+unit.value:'');fill();};
  const show=(v,k)=>v[k]==null?'<b class="none">unbekannt</b>':`<b>${exact(v[k])} ${k==='kcal'?'kcal':'g'}</b>`;
  const update=()=>{try{
   if(!amount.value.trim())throw Error('Bitte eine Menge eingeben.');
@@ -46,10 +51,14 @@ export function mountQuantityCalculator(container,r,onCopy){
   output.innerHTML=`<p class="calc-kcal">${v.kcal==null?'<b>–</b> kcal unbekannt':`<b>${exact(v.kcal)}</b> kcal`}</p>${macroBar(v)}<div class="calc-macros">${[['protein','p'],['carbs','c'],['fat','f']].map(([k,c])=>`<span class="k-${c}">${nutrients[k]}${show(v,k)}</span>`).join('')}</div><div class="quantity-values">${['fiber','sugar','saturated','salt'].map(k=>`<span>${nutrients[k]}${show(v,k)}</span>`).join('')}</div>`;copy.disabled=false;
  }catch(e){text='';output.innerHTML='<p class="calc-error"></p>';output.firstChild.textContent=e.message;copy.disabled=true;}
   for(const b of quick.children)b.setAttribute('aria-pressed',String(b.dataset.amount===amount.value.trim()&&b.dataset.unit===unit.value));};
- const chip=(label,a,u)=>{const b=d.createElement('button');b.type='button';b.textContent=label;b.dataset.amount=String(a).replace('.',',');b.dataset.unit=u;b.onclick=()=>{amount.value=b.dataset.amount;unit.value=u;update();};quick.append(b);};
+ const chip=(label,a,u)=>{const b=d.createElement('button');b.type='button';b.textContent=label;b.dataset.amount=String(a).replace('.',',');b.dataset.unit=u;b.onclick=()=>{amount.value=b.dataset.amount;unit.value=u;placeSlider();update();};quick.append(b);};
  for(const p of r.portions||[])if(modes.some(m=>m.unit===p.unit))chip(p.name+' '+exact(p.amount)+' '+p.unit,p.amount,p.unit);
  for(const m of modes){if(m.unit==='piece')chip('1 Stück',1,'piece');else if(m.unit==='portion')chip(m.label==='Portion'?'1 Portion':m.label,1,'portion');else for(const a of [50,100,150,250])chip(a+' '+m.unit,a,m.unit);}
- amount.onfocus=()=>amount.select?.();amount.oninput=unit.onchange=update;
+ amount.onfocus=()=>amount.select?.();amount.oninput=()=>{placeSlider();update();};
+ // Beim Wechsel der Einheit neu beginnen: Aus 100 g sollen nicht 100 Portionen werden.
+ unit.onchange=()=>{amount.value=['g','ml'].includes(unit.value)?'100':'1';placeSlider();update();};
+ slider.oninput=()=>{output.setAttribute('aria-live','off');amount.value=exact(Number(slider.value));slider.setAttribute('aria-valuetext',amount.value+' '+unitName());fill();update();};
+ slider.onchange=()=>output.setAttribute('aria-live','polite');
  copy.onclick=async()=>{const status=container.querySelector('[data-copy-status]');try{if(!text)return;await w.navigator.clipboard.writeText(text);status.textContent='Kopiert. Jetzt im Ernährungschat einfügen.';}catch{const area=d.createElement('textarea');area.className='input';area.readOnly=true;area.value=text;area.setAttribute('aria-label','Nährwertreferenz zum Kopieren');status.replaceChildren(area);area.focus();area.select();}onCopy?.(text);};
- update();
+ placeSlider();update();
 }
