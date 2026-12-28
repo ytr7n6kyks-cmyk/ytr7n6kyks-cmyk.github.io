@@ -1,6 +1,6 @@
 (() => {
- let theme='light';try{theme=localStorage.getItem('foodvault-theme-v2')==='dark'?'dark':'light';}catch{}
- window.foodVaultApplyTheme=(value)=>{const light=value!=='dark';document.body.classList.toggle('light',light);document.documentElement.dataset.theme=light?'light':'dark';document.querySelector('meta[name=theme-color]')?.setAttribute('content',light?'#f4f6f4':'#0d1311');};
+ let theme='dark';try{theme=localStorage.getItem('foodvault-theme-v3')==='light'?'light':'dark';}catch{}
+ window.foodVaultApplyTheme=(value)=>{const light=value!=='dark';document.body.classList.toggle('light',light);document.documentElement.dataset.theme=light?'light':'dark';document.querySelector('meta[name=theme-color]')?.setAttribute('content',light?'#eef3f7':'#091019');};
  window.foodVaultApplyTheme(theme);
  // No artificial launch delay.
  window.foodVaultStartupReady=Promise.resolve();
