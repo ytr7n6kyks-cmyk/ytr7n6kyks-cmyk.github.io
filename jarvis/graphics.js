@@ -33,20 +33,12 @@ export function tyres(list){
  <path d="M84 55h32M204 55h32M84 139h32M204 139h32" stroke="#2A455C" stroke-dasharray="3 3"/>
  ${text(78,52,0,'VL','end')}${text(242,52,1,'VR','start')}${text(78,136,2,'HL','end')}${text(242,136,3,'HR','start')}</svg>`);
 }
-/** Fahrzeug mit Wandladestation dahinter. photo: freigestelltes Bild (900 x 543). */
-export function scene({photo,plugged,charging}){
- const color=charging?'#63D6A8':'#8FA3B5';
- const cable=plugged?'M329 34C329 62 362 56 356 74S338 88 326 80':'M322 34C306 66 360 70 338 34';
- const node=box(`<svg viewBox="0 -44 360 288" role="img" aria-label="${charging?'Fahrzeug lädt an der Wallbox':plugged?'Fahrzeug an der Wallbox angeschlossen':'Fahrzeug nicht angeschlossen'}">
- <defs><radialGradient id="floor"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
- <linearGradient id="unit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#59636E"/><stop offset=".45" stop-color="#2A323C"/><stop offset="1" stop-color="#10151C"/></linearGradient></defs>
- <rect x="326.500" y="30" width="5" height="80" rx="2" fill="#1B222B"/>
- <rect x="312" y="-36" width="34" height="72" rx="16" fill="url(#unit)"/><rect x="316" y="-32" width="26" height="64" rx="13" fill="#05080D"/><rect x="327.500" y="-20" width="3" height="34" rx="1.500" fill="${color}" class="${charging?'glow':''}"/>
- <ellipse cx="160" cy="205" rx="165" ry="30" fill="url(#floor)"/>
- <image x="4" y="36" width="330" height="199"/>
- <path d="${cable}" fill="none" stroke="#3A444F" stroke-width="4.500" stroke-linecap="round"/>${charging?`<path d="${cable}" class="run" stroke="#63D6A8" style="stroke-width:2.500"/>`:''}
- ${plugged?`<circle cx="325" cy="80" r="4" fill="${charging?'#63D6A8':'#C9D8E6'}" class="${charging?'glow':''}"/>`:''}</svg>`);
- node.querySelector('image').setAttribute('href',photo);
- node.className='art scene';
- return node;
+/** Bild aus der Fahrzeug-App, unverändert; nur der Hintergrund ist an die App angeglichen. */
+export function scene({photos,plugged,charging}){
+ const src=plugged?photos.angesteckt:photos.frei;
+ if(!src)return null;
+ const d=document.createElement('div'),img=document.createElement('img');
+ d.className='art scene'+(charging?' charging':'');
+ img.src=src;img.alt=charging?'Fahrzeug lädt an der Wallbox':plugged?'Fahrzeug an der Wallbox angeschlossen':'Fahrzeug, nicht angesteckt';
+ d.append(img);return d;
 }

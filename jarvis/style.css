@@ -105,4 +105,5 @@ input[type=range]{padding:0;background:none;border:0;accent-color:var(--bl);heig
 @keyframes run{to{stroke-dashoffset:-16}}@keyframes stripes{to{background-position:44px 0}}@keyframes arrive{from{opacity:0;transform:translateX(40px)}}
 .axis span{white-space:nowrap}.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
 .hero{margin:0 0 10px}.headline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.hero .big{margin:0}.hero .meter{margin-top:6px}
-.art.scene svg{width:calc(100% + 16px);margin:0 -8px}.art .glow{animation:glow 1.2s ease-in-out infinite}
+
+.art.scene img{display:block;width:calc(100% + 24px);margin:2px -12px;animation:arrive .7s ease both}
