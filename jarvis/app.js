@@ -1,5 +1,6 @@
 import * as g from './google.js';
-import {berlin,addDays,num,watt,ageMinutes,dayEntries,parseInvitation,orderStatus,orderField} from './logic.js';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js';
+import {loadEnergy,energyView,isOld} from './energy.js';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -12,7 +13,7 @@ let toastTimer;
 function toast(text){const t=$('toast');($('sheet').open?$('sheet'):document.body).append(t);t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4000)}
 function problem(e){if(e.code==='login'){S.error='Die Anmeldung ist abgelaufen.';render()}toast(e.message||'Das hat nicht geklappt.')}
 
-const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,energy:null,errors:{},loading:false,stamp:''};
+const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',errors:{},loading:false,stamp:''};
 const DEFAULT={empfaenger:['KI (Claude/ChatGPT)','Ich'],ausblenden:['Überraschungen'],regeln:[],aufgaben:[]};
 
 /* Laden: jeder Bereich für sich, damit ein Fehler nicht alles leert */
@@ -29,7 +30,7 @@ async function load(){
    part('Aufgaben',async()=>{S.state=(await g.loadState()).data}),
    part('Aufträge',loadOrders),
    part('Mails',async()=>{S.mails=await g.mails()}),
-   part('Energie & Tesla',()=>loadEnergy(c))
+   part('Energie & Tesla',()=>loadEnergy(c,S.energy))
   ]);
   S.stamp='Aktualisiert '+berlin().slice(11,16)+' Uhr';
  }catch(e){problem(e)}
@@ -39,38 +40,34 @@ async function loadOrders(){
  const files=await g.findFiles("appProperties has { key='jarvis' and value='order' }",{orderBy:'createdTime desc',pageSize:'25'});
  S.orders=await Promise.all(files.map(async f=>{const text=await g.exportText(f.id);return {name:f.name,link:f.webViewLink,status:orderStatus(text),who:orderField(text,'Für'),task:orderField(text,'Auftrag'),result:orderField(text,'Ergebnis')}}));
 }
-async function loadEnergy(c){
- const out={};
- if(c.tesla){const r=(await g.sheet(c.tesla,'Fahrzeugdaten!A2:M2000')).at(-1);if(r)out.car={soc:num(r[2]),range:r[3],limit:num(r[6]),time:r[1]}}
- if(c.alpha){const n=await g.sheetRows(c.alpha,'Messwerte');const r=(await g.sheet(c.alpha,'Messwerte!A'+Math.max(2,n-300)+':I'+(n+200))).at(-1);if(r)out.pv={time:r[0],pv:num(r[1]),house:num(r[2]),soc:num(r[3]),grid:num(r[5]),wallbox:num(r[6]),status:r[7]}}
- S.energy=out;
-}
-
 /* Ansichten */
 const tasks=()=>(S.config?.aufgaben||[]).filter(t=>!S.state.done?.[t.id]);
 const entries=d=>dayEntries(d,S.cals||[],S.config?.regeln);
 const evCard=x=>card(el('div',{class:'row'},el('span',{class:'t'},x.time),el('div',{class:'grow'},el('p',{},x.title),sub(x.cal))));
 const dayBlock=d=>{const l=entries(d);return l.length?l.map(evCard):[card(sub('Keine Einträge'))]};
 const errorCards=()=>Object.entries(S.errors).map(([k,v])=>card(el('p',{class:'am'},k+': nicht geladen'),sub(v)));
-const tile=(value,label,tab)=>el('button',{type:'button',onclick:()=>go(tab)},el('b',{},value),el('span',{class:'s'},label));
-function taskRow(t){return card(el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
+const tile=(value,label,tab,inner)=>el('button',{type:'button',onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
+function taskRow(t){const u=urgency(t,today());return card(el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),u.label?el('p',{class:u.days<=0?'s rd':'s am'},u.label):null,sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
+const critical=()=>tasks().map(t=>({t,u:urgency(t,today())})).filter(x=>x.u.critical).sort((a,b)=>(a.u.days??99)-(b.u.days??99)).map(x=>x.t);
+/* Aufklappbarer Titel mit Anzahl */
+function group(name,count,rows){const open=S.open.has(name);const head=el('button',{type:'button',class:'group','aria-expanded':String(open),onclick:()=>{open?S.open.delete(name):S.open.add(name);render()}},el('span',{},name),el('b',{},String(count)),el('i',{},open?'▾':'▸'));return el('section',{},head,open?el('div',{class:'inside'},...rows()):null)}
 const orderCard=o=>card(el('p',{},o.task||o.name),sub(['Für '+(o.who||'?'),o.status==='erledigt'?'✓ erledigt':'offen'].join(' · ')),o.result?sub('Ergebnis: '+o.result):null,el('div',{class:'actions'},link(o.link,'Öffnen'),navigator.share&&o.status!=='erledigt'?btn('Weiterleiten',()=>navigator.share({text:o.task}).catch(()=>{})):null));
 const VIEWS={
- heute(){const car=S.energy?.car,pv=S.energy?.pv,open=(S.orders||[]).filter(o=>o.status==='offen').length,urgent=tasks().filter(t=>t.wichtig);
-  return [el('div',{class:'tiles'},tile(S.cals?String(entries(today()).length):'–','Termine heute','woche'),tile(S.mails?String(S.mails.length):'–','Mails, 2 Tage','mehr'),tile(S.config?String(tasks().length):'–','offene Aufgaben','aufgaben'),tile(String(open),'offene Aufträge','aufgaben'),
-    car?tile((car.soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'mehr'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'mehr'):null),
-   h2('Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),
-   urgent.length?h2('Wichtig'):null,...urgent.map(taskRow),...errorCards()]},
- woche(){return [...Array.from({length:7},(_,i)=>addDays(today(),i)).flatMap(d=>[h2(nice(d)),...dayBlock(d)]),...errorCards()]},
- aufgaben(){const orders=S.orders||[],areas=[...new Set(tasks().map(t=>t.bereich))];
-  return [h2('Aufträge'),...(orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))]),...areas.flatMap(a=>[h2(a),...tasks().filter(t=>t.bereich===a).map(taskRow)]),...errorCards()]},
- mehr(){const car=S.energy?.car,pv=S.energy?.pv,c=S.config||{};
-  return [h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
-   h2('Energie'),card(pv?el('div',{},el('p',{},'PV '+watt(pv.pv)+' · Haus '+watt(pv.house)+' · Speicher '+(pv.soc??'–')+' %'),el('p',{},'Netz '+watt(pv.grid)+' · Wallbox '+watt(pv.wallbox)),sub((pv.status||'')+' · Stand '+pv.time+(isOld(pv.time)?' · veraltet':''))):sub('Noch keine Werte.'),el('div',{class:'actions'},link(c.wallboxSteuerung,'Wallbox-Steuerung'))),
-   h2('Tesla'),card(car?el('div',{},el('p',{},'Akku '+(car.soc??'–')+' % · Ladelimit '+(car.limit??'–')+' % · '+(car.range||'–')+' km'),sub('Stand '+car.time+(isOld(car.time)?' · veraltet':''))):sub('Noch keine Werte.'),el('div',{class:'actions'},link(c.teslaSteuerung,'Start / Stopp prüfen'))),
+ heute(){
+  const tabs=el('div',{class:'seg'},...[['heute','Heute'],['woche','Woche']].map(([v,l])=>{const b=btn(l,()=>{S.dayTab=v;render()});b.setAttribute('aria-pressed',S.dayTab===v);return b}));
+  if(S.dayTab==='woche')return [tabs,...Array.from({length:7},(_,i)=>addDays(today(),i)).flatMap(d=>[h2(nice(d)),...dayBlock(d)]),...errorCards()];
+  const car=S.energy.car,pv=S.energy.pv,open=(S.orders||[]).filter(o=>o.status==='offen').length,urgent=critical();
+  return [tabs,el('div',{class:'tiles'},tile(S.cals?String(entries(today()).length):'–','Termine heute','heute'),tile(S.mails?String(S.mails.length):'–','Mails, 2 Tage','mehr'),tile(S.config?String(tasks().length):'–','offene Aufgaben','aufgaben'),tile(String(open),'offene Aufträge','aufgaben'),
+    car?tile((car.soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'energie','tesla'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'energie','house'):null),
+   urgent.length?h2('Kritisch'):null,urgent.length?group('Jetzt anstehend',urgent.length,()=>urgent.map(taskRow)):null,
+   el('h2',{'data-day':''},'Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),...errorCards()]},
+ energie(){return energyView({el,card,sub,h2,link,btn,S,render})},
+ aufgaben(){const orders=S.orders||[],areas=[...new Set(tasks().map(t=>t.bereich))],urgent=critical();
+  return [h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[card(sub('Nichts Dringendes.'))]),
+   h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))]),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);return group(a,list.length,()=>list.map(taskRow))}),...errorCards()]},
+ mehr(){return [h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
    h2('System'),el('div',{class:'menu'},btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
 };
-const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 function mailCard(m){let armed=false;const del=btn('Löschen',async()=>{if(!armed){armed=true;del.textContent='Wirklich in den Papierkorb?';return}del.disabled=true;try{await g.trashMail(m.thread);S.mails=S.mails.filter(x=>x.thread!==m.thread);toast('✓ Im Papierkorb');render()}catch(e){del.disabled=false;problem(e)}},'danger');
  return card(el('p',{class:m.unread?'':'s'},m.subject),sub(m.from),el('div',{class:'actions'},link('https://mail.google.com/mail/u/0/#inbox/'+m.thread,'Öffnen'),del))}
 function render(){

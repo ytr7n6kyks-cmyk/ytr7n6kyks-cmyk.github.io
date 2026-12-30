@@ -30,3 +30,25 @@ export function parseInvitation(text,today){
 }
 export const orderStatus=text=>/^\s*Status:\s*erledigt/im.test(text)?'erledigt':'offen';
 export const orderField=(text,name)=>(String(text).match(new RegExp('^'+name+':\\s*(.*)$','m'))||[])[1]||'';
+/** Gültiger Tarif und ob gerade Hochtarif ist. Zeilen: [gültig ab, HT, NT, HT ab, NT ab, Quelle] */
+export function tariffNow(rows,now){
+ const day=now.slice(0,10),time=now.slice(11,16),list=rows.filter(r=>/^\d{4}-\d\d-\d\d$/.test(r[0])).sort((a,b)=>a[0].localeCompare(b[0]));
+ const current=list.filter(r=>r[0]<=day).at(-1),next=list.find(r=>r[0]>day);if(!current)return {next};
+ const high=time>=current[3]&&time<current[4];return {current,next,high,until:high?current[4]:current[3]};
+}
+/** Fälligkeit aus Text wie „bis 31.01.“ oder „30.06.2027“. Bei mehreren zählt die nach „bis“, sonst die früheste. */
+export function dueDate(text,today){
+ const found=[...String(text).matchAll(/(bis\s+)?\b(\d{1,2})\.(\d{1,2})\.(\d{4})?/g)].filter(m=>+m[2]>=1&&+m[2]<=31&&+m[3]>=1&&+m[3]<=12).map(m=>{
+  const p=n=>String(n).padStart(2,'0'),year=+today.slice(0,4);let iso=`${m[4]||year}-${p(m[3])}-${p(m[2])}`;
+  if(!m[4]){const diff=(Date.parse(iso)-Date.parse(today))/864e5;if(diff<-180)iso=(year+1)+iso.slice(4);else if(diff>180)iso=(year-1)+iso.slice(4)}
+  return {iso,until:!!m[1]}});
+ return (found.find(f=>f.until)||found.sort((a,b)=>a.iso.localeCompare(b.iso))[0])?.iso||null;
+}
+/** Kritisch: als wichtig markiert, kurzfristig oder in höchstens 14 Tagen fällig bzw. überfällig. */
+export function urgency(task,today){
+ const text=task.titel+' '+(task.hinweis||''),due=dueDate(text,today);
+ const days=due?Math.round((Date.parse(due)-Date.parse(today))/864e5):null;
+ const critical=!!task.wichtig||/kurzfristig|hohe priorität|dringend/i.test(text)||days!==null&&days<=14;
+ const label=days===null?'':days<0?'überfällig':days===0?'heute fällig':days===1?'morgen fällig':days<=14?'in '+days+' Tagen':'';
+ return {critical,due,days,label};
+}
