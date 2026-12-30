@@ -21,6 +21,23 @@ export function flow(p,watt){
  <g transform="translate(170 140)" class="ico" stroke="#EAF2F8">${ICON.house}</g><text x="170" y="177" class="v" style="font-size:19px">${watt(p.house)}</text><text x="170" y="192" class="n">HAUSVERBRAUCH</text>
  ${node(P,'sun','#F2B857','PV-ERZEUGUNG',watt(p.pv),'top')}${node(G,'grid','#6FD3EF',imp?'NETZBEZUG':'EINSPEISUNG',watt(Math.abs(p.grid||0)))}${node(B,'battery','#63D6A8',(Math.abs(p.battery||0)<=5?'SPEICHER':dis?'AUS SPEICHER':'IN SPEICHER')+' · '+(p.soc??'–')+' %',watt(Math.abs(p.battery||0)),'bottom')}${node(W,'wallbox','#C9D8E6','WALLBOX',watt(p.wallbox))}</svg>`);
 }
+/** Energiefluss auf dem eigenen Hausbild: nur Live-Werte und Flussrichtung werden darübergelegt. Bildmaße 1100 x 941. */
+export function hub({photo,p,watt}){
+ const d=document.createElement('div');d.className='art hub-pic';
+ const img=document.createElement('img');img.src=photo;img.alt='Haus mit PV-Anlage, Speicher, Wallbox und Fahrzeug';
+ const on=v=>Math.abs(v||0)>5,imp=p.grid>=0,dis=p.battery>=0,soc=Math.max(0,Math.min(100,p.soc??0));
+ const run=(path,color,active,back)=>active?`<path d="${path}" stroke="${color}" class="run${back?' back':''}"/>`:'';
+ const place=(x,y,w,h)=>`left:${(x/11).toFixed(2)}%;top:${(y/9.41).toFixed(2)}%;width:${(w/11).toFixed(2)}%;height:${(h/9.41).toFixed(2)}%`;
+ const tile=(cls,x,y,w,h,name,value,off)=>`<div class="tag ${cls}${off?' off':''}" style="${place(x,y,w,h)}"><span>${name}</span><b>${value}</b></div>`;
+ const over=document.createElement('div');over.className='over';
+ over.innerHTML=`<svg viewBox="0 0 1100 941" aria-hidden="true">${run('M495 150V330','#FFD27A',on(p.pv))}${run('M495 565V712','#6CF0A0',on(p.battery),dis)}${run('M8 338L48 342L72 368L120 374','#7FE3FF',on(p.grid),!imp)}${run('M915 378L975 346L1085 338','#EAF6FF',on(p.wallbox))}</svg>`
+  +tile('pv',420,34,420,116,'☀ PV-ERZEUGUNG',watt(p.pv),!on(p.pv))
+  +tile('home round',365,324,260,260,'HAUSVERBRAUCH',watt(p.house))
+  +tile('grid',8,262,252,156,imp?'NETZBEZUG':'EINSPEISUNG',watt(Math.abs(p.grid||0)),!on(p.grid))
+  +tile('box',840,262,252,156,'WALLBOX',watt(p.wallbox),!on(p.wallbox))
+  +`<div class="tag bat" style="${place(170,708,685,200)}"><div><span>SPEICHER</span><b>${watt(Math.abs(p.battery||0))}</b><em>${!on(p.battery)?'Ruht':dis?'Entlädt':'Lädt'}</em></div><i style="--soc:${soc}"><u>${p.soc===null||p.soc===undefined?'–':soc.toLocaleString('de-DE')+' %'}</u></i></div>`;
+ d.append(img,over);return d;
+}
 /** Reifendruck von oben. tyres: [{value,warn}] in der Reihenfolge VL, VR, HL, HR */
 export function tyres(list){
  const c=t=>t.warn?'#E5636A':'#63D6A8';
