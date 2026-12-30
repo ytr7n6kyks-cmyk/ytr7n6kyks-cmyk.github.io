@@ -79,3 +79,8 @@ export async function setDone(task,value){
  if(s.id)await json(UPLOAD+'/files/'+s.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});else await createFile({name:'JARVIS-App-Stand.json',content:body,type:'application/json',role:'state'});
  return s.data;
 }
+export async function setNews(key,item){
+ const s=await loadState();s.data.done??={};s.data.news??={};if(item)s.data.news[key]=item;else delete s.data.news[key];const body=JSON.stringify(s.data);
+ if(s.id)await json(UPLOAD+'/files/'+s.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});else await createFile({name:'JARVIS-App-Stand.json',content:body,type:'application/json',role:'state'});
+ return s.data;
+}

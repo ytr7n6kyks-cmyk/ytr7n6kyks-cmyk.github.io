@@ -1,7 +1,7 @@
-import * as g from './google.js?v=2.2';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.2';
-import {loadEnergy,energyView,isOld} from './energy.js?v=2.2';
-const VERSION='2.2';
+import * as g from './google.js?v=2.3';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.3';
+import {loadEnergy,energyView,isOld} from './energy.js?v=2.3';
+const VERSION='2.3';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -29,7 +29,7 @@ async function load(){
    part('Kalender',async()=>{await g.rememberAccount();const list=(await g.calendars()).filter(k=>!c.ausblenden.includes(k.summaryOverride||k.summary));S.all=list;
     const from=today()+'T00:00:00Z',to=addDays(today(),8)+'T00:00:00Z';const got=await Promise.allSettled(list.map(async k=>({name:k.summaryOverride||k.summary,events:await g.events(k.id,addDays(from.slice(0,10),-1)+'T00:00:00Z',to)})));
     S.cals=got.filter(r=>r.status==='fulfilled').map(r=>r.value);const bad=got.length-S.cals.length;if(bad)throw Error(bad+' von '+got.length+' Kalendern nicht geladen.')}),
-   part('Aufgaben',async()=>{S.state=(await g.loadState()).data}),
+   part('Aufgaben',async()=>{S.state=(await g.loadState()).data;S.stateReady=true}),
    part('Aufträge',loadOrders),
    part('Mails',async()=>{S.mails=await g.mails()}),
    part('Neuigkeiten',async()=>{const f=await g.ownFileByName('JARVIS-Neuigkeiten.json');S.news=f?JSON.parse(await g.readText(f.id)):{items:[]}}),
@@ -50,11 +50,19 @@ const evCard=x=>card(el('div',{class:'row'},el('span',{class:'t'},x.time),el('di
 const dayBlock=d=>{const l=entries(d);return l.length?l.map(evCard):[card(sub('Keine Einträge'))]};
 const errorCards=()=>Object.entries(S.errors).map(([k,v])=>card(el('p',{class:'am'},k+': nicht geladen'),sub(v)));
 const tile=(value,label,tab,inner,color)=>el('button',{type:'button',class:color,onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
-// Neuigkeiten zu den Lieblingsthemen; die Datei legt Claude in Drive ab.
-function newsSection(){const d=S.news;if(!d?.items?.length)return [];
- const car=S.energy.car,safe=u=>/^https:\/\//.test(u||'');
- return [h2('Neues für dich'),...d.items.slice(0,8).map(x=>el('div',{class:'card news'},el('p',{class:'tag'},String(x.topic||'')),el('b',{},String(x.title||'')),el('p',{class:'s'},String(x.text||'')),safe(x.url)?el('a',{href:x.url,target:'_blank',rel:'noopener noreferrer'},String(x.source||'Quelle')+' ↗'):null)),
-  el('p',{class:'s'},'Recherche-Stand '+String(d.stand||'unbekannt')+(car?.software?' · Dein Auto meldet '+car.software:''))]}
+// Neuigkeiten zu den Lieblingsthemen; die Datei legt Claude in Drive ab. Abgehakte wandern samt Text ins Archiv (Drive-Stand).
+const newsKey=x=>String(x.id||(x.topic+'|'+x.title));
+async function moveNews(ev,key,item,done){const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setNews(key,item);toast(done);render()}catch(e){b.disabled=false;problem(e)}}
+function newsCard(x,archived){const key=newsKey(x),id='news:'+key,open=S.open.has(id);
+ const head=el('button',{type:'button',class:'newshead','aria-expanded':String(open),onclick:()=>{open?S.open.delete(id):S.open.add(id);render()}},el('span',{class:'tag'},String(x.topic||'')),el('b',{},String(x.title||'')),el('span',{class:'s'},String(x.text||'')),el('span',{class:'more'},open?'Weniger ▴':'Lesen ▾'));
+ return el('div',{class:'card news'},el('div',{class:'row'},archived?null:btn('✓',ev=>moveNews(ev,key,{...x,done:berlin()},'✓ Ins Archiv verschoben'),'check'),el('div',{class:'grow'},head,
+  open?el('div',{class:'article'},...[x.body||[]].flat().map(t=>el('p',{},String(t))),x.source?el('p',{class:'s'},'Quelle: '+x.source):null,archived?btn('Zurückholen',ev=>moveNews(ev,key,null,'Wieder auf der Startseite')):null):null)))}
+function newsSection(){const d=S.news;if(!d||!S.stateReady)return [];
+ const list=(d.items||[]).filter(x=>!S.state.news?.[newsKey(x)]),stand=String(d.stand||'unbekannt').replace(' ',' um '),car=S.energy.car;
+ return [h2('Neues für dich'),...(list.length?list.map(x=>newsCard(x)):[card(el('p',{},'Keine aktuellen Nachrichten.'),el('p',{class:'s small'},'Letztmalig aktualisiert am '+stand))]),
+  list.length?el('p',{class:'s small'},'Letztmalig aktualisiert am '+stand+(car?.software?' · Dein Auto meldet '+car.software:'')):null]}
+function newsArchive(){const list=Object.values(S.state.news||{}).sort((a,b)=>String(b.done).localeCompare(String(a.done)));
+ return group('Nachrichten-Archiv',list.length,()=>list.length?list.map(x=>newsCard(x,true)):[card(sub('Noch nichts abgehakt.'))])}
 function taskRow(t){const u=urgency(t,today());return el('div',{class:'card stripe '+(u.days!==null&&u.days<=0?'red':u.critical?'amber':'blue')},el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),u.label?el('p',{class:u.days<=0?'s rd':'s am'},u.label):null,sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
 const critical=()=>tasks().map(t=>({t,u:urgency(t,today())})).filter(x=>x.u.critical).sort((a,b)=>(a.u.days??99)-(b.u.days??99)).map(x=>x.t);
 /* Aufklappbarer Titel mit Anzahl */
@@ -78,7 +86,7 @@ const VIEWS={
  aufgaben(){const orders=S.orders||[],areas=[...new Set(tasks().map(t=>t.bereich))],urgent=critical();
   return [h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[el('div',{class:'card stripe green'},el('p',{},'✓ Nichts Dringendes.'))]),
    h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))],orders.some(o=>o.status==='offen')?'amber':'green'),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);const crit=list.map(t=>urgency(t,today())).filter(u=>u.critical);return group(a,list.length,()=>list.map(taskRow),crit.some(u=>u.days!==null&&u.days<=0)?'red':crit.length?'amber':'blue')}),...errorCards()]},
- mehr(){return [h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
+ mehr(){return [newsArchive(),h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
    h2('System'),card(el('p',{},'JARVIS Version '+VERSION),sub(S.stamp||'Noch nicht geladen.')),el('div',{class:'menu'},btn('↻  Aktualisieren',refresh),btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
 };
 function mailCard(m){let armed=false;const del=btn('Löschen',async()=>{if(!armed){armed=true;del.textContent='Wirklich in den Papierkorb?';return}del.disabled=true;try{await g.trashMail(m.thread);S.mails=S.mails.filter(x=>x.thread!==m.thread);toast('✓ Im Papierkorb');render()}catch(e){del.disabled=false;problem(e)}},'danger');
