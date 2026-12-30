@@ -1,7 +1,7 @@
-import * as g from './google.js?v=2.3';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.3';
-import {loadEnergy,energyView,isOld} from './energy.js?v=2.3';
-const VERSION='2.3';
+import * as g from './google.js?v=2.4';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.4';
+import {loadEnergy,energyView,isOld} from './energy.js?v=2.4';
+const VERSION='2.4';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -72,7 +72,7 @@ const VIEWS={
  heute(){
   const tabs=el('div',{class:'seg'},...[['heute','Heute'],['woche','Woche']].map(([v,l])=>{const b=btn(l,()=>{S.dayTab=v;render();enter()});b.setAttribute('aria-pressed',S.dayTab===v);return b}));
   if(S.dayTab==='woche')return [tabs,...Array.from({length:7},(_,i)=>addDays(today(),i)).flatMap(d=>[h2(nice(d)),...dayBlock(d)]),...errorCards()];
-  const now=new Date(),hour=+berlin().slice(11,13),hello=el('div',{class:'hello'},el('p',{},new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)+' · KW '+week(today())),el('strong',{},hour<11?'Guten Morgen.':hour<18?'Guten Tag.':'Guten Abend.'));
+  const now=new Date(),hello=el('div',{class:'hello'+(S.energy.photos?.start?' pic':'')},S.energy.photos?.start?el('img',{src:S.energy.photos.start,alt:'J.A.R.V.I.S. Command Center'}):null,el('div',{},el('strong',{},'Guten Tag, Babak.'),el('p',{},new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)+' · KW '+week(today()))));
   const car=S.energy.car,pv=S.energy.pv,open=(S.orders||[]).filter(o=>o.status==='offen').length,urgent=critical();
   const n=S.cals?entries(today()).length:null,m=S.mails?S.mails.length:null,all=S.config?tasks().length:null,soc=car?.soc;
   const overdue=urgent.filter(t=>{const d=urgency(t,today()).days;return d!==null&&d<=0}).length;

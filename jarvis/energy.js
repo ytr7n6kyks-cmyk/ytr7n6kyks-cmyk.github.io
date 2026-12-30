@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=2.3';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.3';
-import {flow,hub,tyres,scene} from './graphics.js?v=2.3';
+import * as g from './google.js?v=2.4';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.4';
+import {flow,hub,tyres,scene} from './graphics.js?v=2.4';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 
@@ -23,7 +23,7 @@ export async function loadEnergy(c,out){
   job('km',()=>last(c.tesla,'Kilometerhistorie!A2:E5000'));
  }
  out.photos||={};
- for(const [key,file] of [['angesteckt','Tesla_angesteckt'],['frei','Tesla_frei'],['haus','Titel_haus'],['strom','Titel_strom'],['fluss','Energiefluss']])if(!out.photos[key])jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_'+file+'.webp');if(f)out.photos[key]=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
+ for(const [key,file] of [['angesteckt','Tesla_angesteckt'],['frei','Tesla_frei'],['haus','Titel_haus'],['strom','Titel_strom'],['fluss','Energiefluss'],['start','Titel_start']])if(!out.photos[key])jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_'+file+'.webp');if(f)out.photos[key]=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
  await Promise.all(jobs);
 }
 
@@ -52,17 +52,23 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
  const title=(key,alt)=>E.photos?.[key]?el('img',{class:'title',src:E.photos[key],alt}):null;
  function house(){
   const p=E.pv,period=S.period,key=period==='day'?today():period==='month'?today().slice(0,7):today().slice(0,4),r=(E.balance||[]).find(x=>x[0]===key);
-  const days=(E.days||[]).slice(-7);
   const pic=E.photos?.fluss;
-  // Stundenverlauf des Tages der letzten Messung; kWh aus den Tageswerten, falls vorhanden.
-  const day=(E.balance||[]).find(x=>x[0]===today()),curve=(label,key,cls,total)=>{const h=p?.hours||{},list=[...Array(24).keys()].map(i=>h[i]?h[i][key]/h[i].n:0),max=Math.max(...list,1);
-   return el('div',{class:'curve '+cls},el('div',{},el('span',{class:'s'},label),el('b',{},total)),el('div',{class:'spark'},...list.map(v=>el('i',{style:'height:'+Math.max(2,Math.round(v/max*38))+'px'}))))};
+  // Diagramme passend zur Auswahl: Heute je Stunde (W), Monat je Tag, Jahr je Monat (kWh).
+  const spark=(label,cls,total,list)=>{const max=Math.max(...list.map(v=>v||0),0.001);
+   return el('div',{class:'curve '+cls},el('div',{},el('span',{class:'s'},label),el('b',{},total)),el('div',{class:'spark'+(list.length===12?' wide':'')},...list.map(v=>el('i',{style:'height:'+Math.max(2,Math.round((v||0)/max*38))+'px'}))))};
+  const chart=()=>{let pv,house,axis;
+   if(period==='day'){const h=p?.day===today().split('-').reverse().join('.')?p.hours:{},hour=k=>[...Array(24).keys()].map(i=>h[i]?h[i][k]/h[i].n:0);pv=hour('pv');house=hour('house');axis=['0 Uhr','6','12','18','24']}
+   else if(period==='month'){const n=new Date(Date.UTC(+key.slice(0,4),+key.slice(5,7),0)).getUTCDate(),day=i=>(E.days||[]).find(d=>d[0]===key+'-'+String(i).padStart(2,'0'));
+    const list=col=>Array.from({length:n},(_,i)=>num(day(i+1)?.[col]));pv=list(1);house=list(7);axis=['1.','8.','15.','22.',n+'.']}
+   else{const list=col=>MON.map((_,i)=>num((E.balance||[]).find(x=>x[0]===key+'-'+String(i+1).padStart(2,'0'))?.[col]));pv=list(1);house=list(6);axis=MON}
+   const when={day:'heute',month:MONTH_LONG[+key.slice(5,7)-1],year:key}[period];
+   return card(spark('PV-Erzeugung '+when,'sun',kwh(r?.[1]),pv),spark('Hausverbrauch '+when,'home',kwh(r?.[6]),house),el('div',{class:'ax'+(period==='year'?' months':'')},...axis.map(a=>el('span',{},period==='year'?a[0]:a))))};
   return [pic?null:title('haus','Haus mit PV-Anlage, Speicher, Wallbox und Fahrzeug'),traffic([['PV, Speicher und Netz',p?.time,'pv']]),h2('Energiefluss'),
    p&&pic?el('div',{},hub({photo:pic,p,watt}),stamp(p.time)):card(p?el('div',{},flow(p,watt),stamp(p.time)):sub('Noch keine Werte.')),
-   p?.hours?card(curve('PV-Erzeugung '+(p.day===today().split('-').reverse().join('.')?'heute':p.day),'pv','sun',p.day===today().split('-').reverse().join('.')?kwh(day?.[1]):''),curve('Hausverbrauch','house','home',p.day===today().split('-').reverse().join('.')?kwh(day?.[6]):'')):null,
    h2('Verbrauch'),seg('period',[['day','Heute'],['month','Monat'],['year','Jahr']]),
+   chart(),
    card(r?el('div',{},facts(fact('Hausverbrauch',kwh(r[6])),fact('PV-Ertrag',kwh(r[1]),'gr'),fact('Netzbezug',kwh(r[2]),'am'),fact('Einspeisung',kwh(r[3])),fact('Speicher geladen',kwh(r[4])),fact('Speicher entladen',kwh(r[5]))),sub([r[15],r[14]?r[7]+' von '+r[14]+' Tagen':''].filter(Boolean).join(' · '))):sub('Für diesen Zeitraum liegt nichts vor.')),
-   days.length?h2('Hausverbrauch, letzte '+days.length+' Tage'):null,days.length?card(bars(days.map(d=>({v:num(d[7]),l:d[0].slice(8)+'.'+d[0].slice(5,7)+'.'})),'kWh')):null];
+  ];
  }
  function wallbox(){
   // Ein Tipp: erst beim Antippen kommen Befehl, Schlüssel und Zeitstempel in den Link (jeder Tipp gilt nur einmal).
