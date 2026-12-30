@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=2.4';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.4';
-import {flow,hub,tyres,scene} from './graphics.js?v=2.4';
+import * as g from './google.js?v=2.5';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.5';
+import {flow,hub,tyres,scene} from './graphics.js?v=2.5';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 
@@ -23,7 +23,7 @@ export async function loadEnergy(c,out){
   job('km',()=>last(c.tesla,'Kilometerhistorie!A2:E5000'));
  }
  out.photos||={};
- for(const [key,file] of [['angesteckt','Tesla_angesteckt'],['frei','Tesla_frei'],['haus','Titel_haus'],['strom','Titel_strom'],['fluss','Energiefluss'],['start','Titel_start']])if(!out.photos[key])jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_'+file+'.webp');if(f)out.photos[key]=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
+ for(const [key,file] of [['angesteckt','Tesla_angesteckt'],['frei','Tesla_frei'],['haus','Titel_haus'],['strom','Titel_strom'],['fluss','Energiefluss'],['start','Titel_start'],['aufgaben','Titel_aufgaben']])if(!out.photos[key])jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_'+file+'.webp');if(f)out.photos[key]=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
  await Promise.all(jobs);
 }
 

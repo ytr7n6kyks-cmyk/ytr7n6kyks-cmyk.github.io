@@ -1,7 +1,7 @@
-import * as g from './google.js?v=2.4';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.4';
-import {loadEnergy,energyView,isOld} from './energy.js?v=2.4';
-const VERSION='2.4';
+import * as g from './google.js?v=2.5';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.5';
+import {loadEnergy,energyView,isOld} from './energy.js?v=2.5';
+const VERSION='2.5';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -84,7 +84,8 @@ const VIEWS={
    el('h2',{'data-day':''},'Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),...errorCards()]},
  energie(){return energyView({el,card,sub,h2,link,btn,S,render,enter})},
  aufgaben(){const orders=S.orders||[],areas=[...new Set(tasks().map(t=>t.bereich))],urgent=critical();
-  return [h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[el('div',{class:'card stripe green'},el('p',{},'✓ Nichts Dringendes.'))]),
+  const pic=S.energy.photos?.aufgaben;
+  return [pic?el('div',{class:'hello pic'},el('img',{src:pic,alt:'J.A.R.V.I.S. Aufgaben'})):null,h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[el('div',{class:'card stripe green'},el('p',{},'✓ Nichts Dringendes.'))]),
    h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))],orders.some(o=>o.status==='offen')?'amber':'green'),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);const crit=list.map(t=>urgency(t,today())).filter(u=>u.critical);return group(a,list.length,()=>list.map(taskRow),crit.some(u=>u.days!==null&&u.days<=0)?'red':crit.length?'amber':'blue')}),...errorCards()]},
  mehr(){return [newsArchive(),h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
    h2('System'),card(el('p',{},'JARVIS Version '+VERSION),sub(S.stamp||'Noch nicht geladen.')),el('div',{class:'menu'},btn('↻  Aktualisieren',refresh),btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
