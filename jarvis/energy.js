@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=2.0';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.0';
-import {flow,tyres,scene} from './graphics.js?v=2.0';
+import * as g from './google.js?v=2.1';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.1';
+import {flow,tyres,scene} from './graphics.js?v=2.1';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 
@@ -57,8 +57,10 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
    days.length?h2('Hausverbrauch, letzte '+days.length+' Tage'):null,days.length?card(bars(days.map(d=>({v:num(d[7]),l:d[0].slice(8)+'.'+d[0].slice(5,7)+'.'})),'kWh')):null];
  }
  function wallbox(){
+  // Ein Tipp: erst beim Antippen kommen Befehl, Schlüssel und Zeitstempel in den Link (jeder Tipp gilt nur einmal).
+  const schalten=(befehl,label)=>{const a=link(c.wallboxSteuerung,label);if(c.wallboxSchluessel&&c.wallboxSteuerung)a.onclick=()=>{a.href=c.wallboxSteuerung+'?jarvis='+befehl+'&k='+c.wallboxSchluessel+'&t='+Date.now();setTimeout(()=>{a.href=c.wallboxSteuerung},800)};return a};
   const p=E.pv,days=E.days||[],month=days.filter(d=>d[0].startsWith(today().slice(0,7)));const sum=month.reduce((a,d)=>a+(num(d[10])||0),0),week=days.slice(-7);
-  return [traffic([['Wallbox (AlphaESS)',p?.time,'pv']]),h2('Wallbox'),p?el('div',{class:'hero'},el('div',{class:'headline'},el('div',{class:'big '+(p.wallbox>5?'gr':'white')},watt(p.wallbox)),el('p',{class:'s'},boxState().charging?'Lädt':boxState().plugged?'Angeschlossen, lädt nicht':'Kein Ladevorgang')),scene({photos:E.photos||{},plugged:true,charging:boxState().charging})):null,card(p?el('div',{},facts(fact('Ladeleistung',watt(p.wallbox),p.wallbox>0?'gr':null),fact('Status',p.status||'–')),stamp(p.time)):sub('Noch keine Werte.'),el('div',{class:'grid2'},link(c.wallboxSteuerung,'⚡ Laden starten'),link(c.wallboxSteuerung,'■ Laden stoppen')),sub('Beide öffnen deine Wallbox-Seite. Dort „Start prüfen“ oder „Stopp prüfen“, Häkchen setzen und bestätigen. Start geht nur angesteckt bei 0 W.')),
+  return [traffic([['Wallbox (AlphaESS)',p?.time,'pv']]),h2('Wallbox'),p?el('div',{class:'hero'},el('div',{class:'headline'},el('div',{class:'big '+(p.wallbox>5?'gr':'white')},watt(p.wallbox)),el('p',{class:'s'},boxState().charging?'Lädt':boxState().plugged?'Angeschlossen, lädt nicht':'Kein Ladevorgang')),scene({photos:E.photos||{},plugged:true,charging:boxState().charging})):null,card(p?el('div',{},facts(fact('Ladeleistung',watt(p.wallbox),p.wallbox>0?'gr':null),fact('Status',p.status||'–')),stamp(p.time)):sub('Noch keine Werte.'),el('div',{class:'grid2'},schalten('start','⚡ Laden starten'),schalten('stopp','■ Laden stoppen')),sub(c.wallboxSchluessel?'Ein Tipp schaltet sofort. Die Wallbox-Seite öffnet sich und zeigt nach etwa 40 Sekunden das Ergebnis. Start geht nur angesteckt bei 0 W.':'Beide öffnen deine Wallbox-Seite. Dort prüfen und bestätigen.')),
    month.length?card(facts(fact('Geladen diesen Monat',de(sum,1)+' kWh'),fact('Heute',kwh(month.find(d=>d[0]===today())?.[10]))),sub('EV-Zähler von AlphaESS, als Rohwert noch nicht bestätigt.')):null,
    week.length?h2('Ladung, letzte '+week.length+' Tage'):null,week.length?card(bars(week.map(d=>({v:num(d[10]),l:d[0].slice(8)+'.'+d[0].slice(5,7)+'.'})),'kWh')):null];
  }
