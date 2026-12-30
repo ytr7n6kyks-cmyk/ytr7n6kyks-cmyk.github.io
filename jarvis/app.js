@@ -1,6 +1,7 @@
-import * as g from './google.js';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js';
-import {loadEnergy,energyView,isOld} from './energy.js';
+import * as g from './google.js?v=1.3';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=1.3';
+import {loadEnergy,energyView,isOld} from './energy.js?v=1.3';
+const VERSION='1.3';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -9,6 +10,7 @@ const link=(href,label,cls='btn')=>/^https:\/\//.test(href||'')?el('a',{href,tar
 const WD=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const nice=d=>WD[new Date(d+'T12:00:00Z').getUTCDay()]+', '+d.slice(8,10)+'.'+d.slice(5,7)+'.';
 const today=()=>berlin().slice(0,10);
+const week=iso=>{const d=new Date(iso+'T12:00:00Z'),day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);const first=new Date(Date.UTC(d.getUTCFullYear(),0,4));return 1+Math.round(((d-first)/864e5-3+(first.getUTCDay()+6)%7)/7)};
 let toastTimer;
 function toast(text){const t=$('toast');($('sheet').open?$('sheet'):document.body).append(t);t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4000)}
 function problem(e){if(e.code==='login'){S.error='Die Anmeldung ist abgelaufen.';render()}toast(e.message||'Das hat nicht geklappt.')}
@@ -19,7 +21,7 @@ const DEFAULT={empfaenger:['KI (Claude/ChatGPT)','Ich'],ausblenden:['Überraschu
 /* Laden: jeder Bereich für sich, damit ein Fehler nicht alles leert */
 async function part(name,fn){try{await fn();delete S.errors[name]}catch(e){S.errors[name]=e.message;if(e.code==='login')throw e}render()}
 async function load(){
- if(S.loading||!g.hasToken())return;S.loading=true;$('reload').className='spin';S.error=null;
+ if(S.loading||!g.hasToken())return;S.loading=true;document.body.classList.add('busy');S.error=null;
  try{
   await part('Startdatei',async()=>{const f=await g.ownFileByName('JARVIS-App-Start.json');if(!f)throw Error('Startdatei nicht in Drive gefunden.');S.config={...DEFAULT,...JSON.parse(await g.readText(f.id))}});
   const c=S.config||DEFAULT;
@@ -32,9 +34,9 @@ async function load(){
    part('Mails',async()=>{S.mails=await g.mails()}),
    part('Energie & Tesla',()=>loadEnergy(c,S.energy))
   ]);
-  S.stamp='Aktualisiert '+berlin().slice(11,16)+' Uhr';
+  S.loadedAt=berlin().slice(11,16);S.stamp='Aktualisiert '+berlin().slice(11,16)+' Uhr';
  }catch(e){problem(e)}
- S.loading=false;$('reload').className='';render();
+ S.loading=false;document.body.classList.remove('busy');render();
 }
 async function loadOrders(){
  const files=await g.findFiles("appProperties has { key='jarvis' and value='order' }",{orderBy:'createdTime desc',pageSize:'25'});
@@ -54,30 +56,71 @@ function group(name,count,rows){const open=S.open.has(name);const head=el('butto
 const orderCard=o=>card(el('p',{},o.task||o.name),sub(['Für '+(o.who||'?'),o.status==='erledigt'?'✓ erledigt':'offen'].join(' · ')),o.result?sub('Ergebnis: '+o.result):null,el('div',{class:'actions'},link(o.link,'Öffnen'),navigator.share&&o.status!=='erledigt'?btn('Weiterleiten',()=>navigator.share({text:o.task}).catch(()=>{})):null));
 const VIEWS={
  heute(){
-  const tabs=el('div',{class:'seg'},...[['heute','Heute'],['woche','Woche']].map(([v,l])=>{const b=btn(l,()=>{S.dayTab=v;render()});b.setAttribute('aria-pressed',S.dayTab===v);return b}));
+  const tabs=el('div',{class:'seg'},...[['heute','Heute'],['woche','Woche']].map(([v,l])=>{const b=btn(l,()=>{S.dayTab=v;render();enter()});b.setAttribute('aria-pressed',S.dayTab===v);return b}));
   if(S.dayTab==='woche')return [tabs,...Array.from({length:7},(_,i)=>addDays(today(),i)).flatMap(d=>[h2(nice(d)),...dayBlock(d)]),...errorCards()];
+  const now=new Date(),hour=+berlin().slice(11,13),hello=el('div',{class:'hello'},el('p',{},new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)+' · KW '+week(today())),el('strong',{},hour<11?'Guten Morgen.':hour<18?'Guten Tag.':'Guten Abend.'));
   const car=S.energy.car,pv=S.energy.pv,open=(S.orders||[]).filter(o=>o.status==='offen').length,urgent=critical();
-  return [tabs,el('div',{class:'tiles'},tile(S.cals?String(entries(today()).length):'–','Termine heute','heute'),tile(S.mails?String(S.mails.length):'–','Mails, 2 Tage','mehr'),tile(S.config?String(tasks().length):'–','offene Aufgaben','aufgaben'),tile(String(open),'offene Aufträge','aufgaben'),
+  return [hello,tabs,el('div',{class:'tiles'},tile(S.cals?String(entries(today()).length):'–','Termine heute','heute'),tile(S.mails?String(S.mails.length):'–','Mails, 2 Tage','mehr'),tile(S.config?String(tasks().length):'–','offene Aufgaben','aufgaben'),tile(String(open),'offene Aufträge','aufgaben'),
     car?tile((car.soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'energie','tesla'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'energie','house'):null),
    urgent.length?h2('Kritisch'):null,urgent.length?group('Jetzt anstehend',urgent.length,()=>urgent.map(taskRow)):null,
    el('h2',{'data-day':''},'Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),...errorCards()]},
- energie(){return energyView({el,card,sub,h2,link,btn,S,render})},
+ energie(){return energyView({el,card,sub,h2,link,btn,S,render,enter})},
  aufgaben(){const orders=S.orders||[],areas=[...new Set(tasks().map(t=>t.bereich))],urgent=critical();
   return [h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[card(sub('Nichts Dringendes.'))]),
    h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))]),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);return group(a,list.length,()=>list.map(taskRow))}),...errorCards()]},
  mehr(){return [h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
-   h2('System'),el('div',{class:'menu'},btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
+   h2('System'),card(el('p',{},'JARVIS Version '+VERSION),sub(S.stamp||'Noch nicht geladen.')),el('div',{class:'menu'},btn('↻  Aktualisieren',refresh),btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
 };
 function mailCard(m){let armed=false;const del=btn('Löschen',async()=>{if(!armed){armed=true;del.textContent='Wirklich in den Papierkorb?';return}del.disabled=true;try{await g.trashMail(m.thread);S.mails=S.mails.filter(x=>x.thread!==m.thread);toast('✓ Im Papierkorb');render()}catch(e){del.disabled=false;problem(e)}},'danger');
  return card(el('p',{class:m.unread?'':'s'},m.subject),sub(m.from),el('div',{class:'actions'},link('https://mail.google.com/mail/u/0/#inbox/'+m.thread,'Öffnen'),del))}
 function render(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false'));
- $('stand').textContent=S.loading?'Lädt …':g.hasToken()?S.stamp||'Verbunden':'Nicht verbunden';
+ light();
  const v=$('view');
  if(!g.hasToken()){v.replaceChildren(card(el('p',{},S.error||(g.wasConnected()?'Die Anmeldung gilt jeweils eine Stunde.':'Verbinde JARVIS mit deinem Google-Konto.')),sub('Deine Daten bleiben in Google. In dieser App liegt nichts davon auf einem fremden Server.'),el('div',{class:'actions'},btn('Mit Google anmelden',g.login,'primary'))));return}
- const missing=g.missingScopes();v.replaceChildren(...[missing.length?card(el('p',{class:'am'},'Bei der Anmeldung fehlen Haken: '+missing.join(', ')),el('div',{class:'actions'},btn('Erneut anmelden',g.login))):null,...VIEWS[S.tab]()].filter(Boolean));
+ const missing=g.missingScopes();v.replaceChildren(...[missing.length?card(el('p',{class:'am'},'Bei der Anmeldung fehlen Haken: '+missing.join(', ')),el('div',{class:'actions'},btn('Erneut anmelden',g.login))):null,...(VIEWS[S.tab]||VIEWS.heute)()].filter(Boolean));
 }
-function go(tab){S.tab=tab;render();window.scrollTo(0,0)}
+let enterTimer;
+function enter(){const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(enterTimer);enterTimer=setTimeout(()=>v.classList.remove('enter'),800)}
+function go(tab){S.tab=tab;render();enter();window.scrollTo(0,0)}
+/* Ampel: grün = alles abgeglichen, gelb = lädt, teilweise oder veraltet, rot = keine Verbindung */
+let update=null;
+function status(){
+ const failed=[...Object.keys(S.errors),...Object.keys(S.energy.failed||{})];
+ if(!g.hasToken())return {color:'red',label:'Getrennt'};
+ if(S.loading)return {color:'amber',label:'Lädt …'};
+ if(S.errors.Startdatei||!S.loadedAt)return {color:'red',label:'Nicht geladen'};
+ if(failed.length)return {color:'amber',label:'Teilweise'};
+ if(update)return {color:'amber',label:'Update da'};
+ if(S.energy.pv&&isOld(S.energy.pv.time))return {color:'amber',label:'PV veraltet'};
+ return {color:'green',label:'Abgeglichen'};
+}
+function light(){const x=status(),b=$('light');b.dataset.color=x.color;$('light-label').textContent=x.label;$('light-time').textContent=S.loadedAt&&!S.loading?S.loadedAt+' Uhr':''}
+function freshness(){
+ const x=status(),E=S.energy,car=E.car;
+ const line=(name,color,text)=>el('div',{class:'source'},el('i',{class:color}),el('span',{},name),el('b',{},text));
+ const app=(name,key,have)=>S.errors[key]?line(name,'red','nicht geladen'):have?line(name,'green',S.loadedAt+' Uhr'):line(name,'amber','noch nicht geladen');
+ const time=t=>{const m=String(t||'').match(/(\d\d\.\d\d\.)\d{4},? (\d\d:\d\d)/);return m?m[1]+' '+m[2]:''};
+ const value=(name,t,key)=>E.failed?.[key]?line(name,'red','nicht geladen'):t?line(name,isOld(t)?'amber':'green',time(t)):line(name,'amber','kein Stand');
+ sheet('Aktualität',el('p',{class:'head '+x.color},x.label),
+  app('Kalender','Kalender',S.cals),app('Aufgaben','Aufgaben',S.config),app('Aufträge','Aufträge',S.orders),app('Mails','Mails',S.mails),
+  value('PV und Speicher',E.pv?.time,'pv'),value('Tesla',car?.time,'car'),value('Fahrzeugstatus',E.carState?.[1],'carState'),
+  line('App-Version',update?'amber':'green',update?'v'+update+' verfügbar':'v'+VERSION),
+  sub('Das Auto wird zum Aktualisieren nicht geweckt. Ein älterer Tesla-Stand ist deshalb normal und färbt die Ampel nicht.'),
+  el('div',{class:'actions'},btn(g.hasToken()?'↻  Jetzt aktualisieren':'Mit Google anmelden',async()=>{if(!g.hasToken()){g.login();return}$('sheet').close();await refresh()},'primary')));
+}
+/* Version: beim Server nachfragen, am Zwischenspeicher vorbei */
+async function newVersion(){try{const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});const {version}=await r.json();return version!==VERSION?version:null}catch{return undefined}}
+function applyUpdate(v){toast('Version '+v+' wird geladen …');document.body.classList.add('busy');setTimeout(()=>location.replace('./?v='+encodeURIComponent(v)),700)}
+async function offerUpdate(){const v=await newVersion();update=v||null;light();const b=$('update');b.hidden=!v;if(v){b.textContent='Neue Version '+v+' · jetzt laden';b.onclick=()=>applyUpdate(v)}}
+async function refresh(){
+ const b=$('reload');b.disabled=true;document.body.classList.add('busy');
+ const v=await newVersion();
+ if(v){applyUpdate(v);return}
+ if(!g.hasToken()){document.body.classList.remove('busy');b.disabled=false;g.login();return}
+ await load();document.body.classList.remove('busy');b.disabled=false;
+ toast(Object.keys(S.errors).length?'Nicht alles geladen':v===undefined?'✓ Daten aktualisiert · Version nicht prüfbar':'✓ Aktuell · Version '+VERSION);
+}
 
 /* Plus-Menü */
 function sheet(title,...body){const d=$('sheet');d.replaceChildren(el('h3',{},title),...body,el('div',{class:'actions'},btn('Schließen',()=>d.close())));if(!d.open)d.showModal()}
@@ -141,8 +184,11 @@ async function checkpoint(ev){
 
 /* Start */
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-$('plus').onclick=()=>g.hasToken()?menu():toast('Bitte zuerst anmelden.');
-$('reload').onclick=async()=>{if(!g.hasToken()){g.login();return}await load();toast(Object.keys(S.errors).length?'Nicht alles geladen':'✓ Aktualisiert')};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet').open){render();load()}});
+$('plus').onclick=()=>{if(!g.hasToken()){toast('Bitte zuerst anmelden.');return}$('plus').classList.add('open');setTimeout(menu,180)};
+$('reload').onclick=refresh;
+$('light').onclick=freshness;
+$('version').textContent='v'+VERSION;
+$('sheet').addEventListener('close',()=>$('plus').classList.remove('open'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet').open){render();load();offerUpdate()}});
 try{g.handleRedirect()}catch(e){S.error=e.message}
-render();load();
+render();enter();load();offerUpdate();

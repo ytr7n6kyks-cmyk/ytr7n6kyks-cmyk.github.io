@@ -14,10 +14,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=1.3">
 </head>
 <body>
-<header><div><h1>J.A.R.V.I.S.</h1><p id="stand">Nicht verbunden</p></div><button id="reload" aria-label="Neu laden">↻</button></header>
+<header>
+<svg class="reactor" viewBox="0 0 64 64" aria-hidden="true"><circle class="r1" cx="32" cy="32" r="29"/><circle class="r2" cx="32" cy="32" r="22"/><circle class="r3" cx="32" cy="32" r="15"/><circle class="core" cx="32" cy="32" r="7"/></svg>
+<div class="brand"><h1>J.A.R.V.I.S.</h1><p class="kind">Persönliches Cockpit</p><p><span id="version" class="chip"></span>created by Babak</p></div>
+<button id="light" type="button" data-color="red" aria-label="Aktualität anzeigen"><span class="dots"><i></i><i></i><i></i></span><span id="light-label">Getrennt</span><small id="light-time"></small></button>
+<button id="reload" aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+</header>
+<button id="update" type="button" hidden></button>
 <main id="view"></main>
 <nav id="nav">
 <button data-tab="heute"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.500 17.500 5 19"/></svg>Heute</button>
@@ -28,6 +34,6 @@
 </nav>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=1.3"></script>
 </body>
 </html>
