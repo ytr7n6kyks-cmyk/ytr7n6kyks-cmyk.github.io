@@ -1,7 +1,7 @@
-import * as g from './google.js?v=1.3';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=1.3';
-import {loadEnergy,energyView,isOld} from './energy.js?v=1.3';
-const VERSION='1.3';
+import * as g from './google.js?v=1.4';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=1.4';
+import {loadEnergy,energyView,isOld} from './energy.js?v=1.4';
+const VERSION='1.4';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -15,7 +15,7 @@ let toastTimer;
 function toast(text){const t=$('toast');($('sheet').open?$('sheet'):document.body).append(t);t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4000)}
 function problem(e){if(e.code==='login'){S.error='Die Anmeldung ist abgelaufen.';render()}toast(e.message||'Das hat nicht geklappt.')}
 
-const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',errors:{},loading:false,stamp:''};
+const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',shift:10,costs:'month',media:'heat',errors:{},loading:false,stamp:''};
 const DEFAULT={empfaenger:['KI (Claude/ChatGPT)','Ich'],ausblenden:['Überraschungen'],regeln:[],aufgaben:[]};
 
 /* Laden: jeder Bereich für sich, damit ein Fehler nicht alles leert */
@@ -45,14 +45,14 @@ async function loadOrders(){
 /* Ansichten */
 const tasks=()=>(S.config?.aufgaben||[]).filter(t=>!S.state.done?.[t.id]);
 const entries=d=>dayEntries(d,S.cals||[],S.config?.regeln);
-const evCard=x=>card(el('div',{class:'row'},el('span',{class:'t'},x.time),el('div',{class:'grow'},el('p',{},x.title),sub(x.cal))));
+const evCard=x=>el('div',{class:'card stripe '+(/urlaub|ferien|feiertag|geschlossen|silvester|neujahr/i.test(x.title+' '+x.cal)?'green':x.time==='Ganztägig'?'blue':'amber')},el('div',{class:'row'},el('span',{class:'t'},x.time),el('div',{class:'grow'},el('p',{},x.title),sub(x.cal))));
 const dayBlock=d=>{const l=entries(d);return l.length?l.map(evCard):[card(sub('Keine Einträge'))]};
 const errorCards=()=>Object.entries(S.errors).map(([k,v])=>card(el('p',{class:'am'},k+': nicht geladen'),sub(v)));
-const tile=(value,label,tab,inner)=>el('button',{type:'button',onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
-function taskRow(t){const u=urgency(t,today());return card(el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),u.label?el('p',{class:u.days<=0?'s rd':'s am'},u.label):null,sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
+const tile=(value,label,tab,inner,color)=>el('button',{type:'button',class:color,onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
+function taskRow(t){const u=urgency(t,today());return el('div',{class:'card stripe '+(u.days!==null&&u.days<=0?'red':u.critical?'amber':'blue')},el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),u.label?el('p',{class:u.days<=0?'s rd':'s am'},u.label):null,sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
 const critical=()=>tasks().map(t=>({t,u:urgency(t,today())})).filter(x=>x.u.critical).sort((a,b)=>(a.u.days??99)-(b.u.days??99)).map(x=>x.t);
 /* Aufklappbarer Titel mit Anzahl */
-function group(name,count,rows){const open=S.open.has(name);const head=el('button',{type:'button',class:'group','aria-expanded':String(open),onclick:()=>{open?S.open.delete(name):S.open.add(name);render()}},el('span',{},name),el('b',{},String(count)),el('i',{},open?'▾':'▸'));return el('section',{},head,open?el('div',{class:'inside'},...rows()):null)}
+function group(name,count,rows,color){const open=S.open.has(name);const head=el('button',{type:'button',class:'group '+(color||''),'aria-expanded':String(open),onclick:()=>{open?S.open.delete(name):S.open.add(name);render()}},el('span',{},name),el('b',{},String(count)),el('i',{},open?'▾':'▸'));return el('section',{},head,open?el('div',{class:'inside'},...rows()):null)}
 const orderCard=o=>card(el('p',{},o.task||o.name),sub(['Für '+(o.who||'?'),o.status==='erledigt'?'✓ erledigt':'offen'].join(' · ')),o.result?sub('Ergebnis: '+o.result):null,el('div',{class:'actions'},link(o.link,'Öffnen'),navigator.share&&o.status!=='erledigt'?btn('Weiterleiten',()=>navigator.share({text:o.task}).catch(()=>{})):null));
 const VIEWS={
  heute(){
@@ -60,14 +60,17 @@ const VIEWS={
   if(S.dayTab==='woche')return [tabs,...Array.from({length:7},(_,i)=>addDays(today(),i)).flatMap(d=>[h2(nice(d)),...dayBlock(d)]),...errorCards()];
   const now=new Date(),hour=+berlin().slice(11,13),hello=el('div',{class:'hello'},el('p',{},new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)+' · KW '+week(today())),el('strong',{},hour<11?'Guten Morgen.':hour<18?'Guten Tag.':'Guten Abend.'));
   const car=S.energy.car,pv=S.energy.pv,open=(S.orders||[]).filter(o=>o.status==='offen').length,urgent=critical();
-  return [hello,tabs,el('div',{class:'tiles'},tile(S.cals?String(entries(today()).length):'–','Termine heute','heute'),tile(S.mails?String(S.mails.length):'–','Mails, 2 Tage','mehr'),tile(S.config?String(tasks().length):'–','offene Aufgaben','aufgaben'),tile(String(open),'offene Aufträge','aufgaben'),
-    car?tile((car.soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'energie','tesla'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'energie','house'):null),
-   urgent.length?h2('Kritisch'):null,urgent.length?group('Jetzt anstehend',urgent.length,()=>urgent.map(taskRow)):null,
+  const n=S.cals?entries(today()).length:null,m=S.mails?S.mails.length:null,all=S.config?tasks().length:null,soc=car?.soc;
+  const overdue=urgent.filter(t=>{const d=urgency(t,today()).days;return d!==null&&d<=0}).length;
+  return [hello,tabs,el('div',{class:'tiles'},tile(n??'–','Termine heute','heute',null,n===null?'':n?'amber':'green'),tile(m??'–',m===0?'Mails · alles erledigt':'Mails, 2 Tage','mehr',null,m===null?'':m?'amber':'green'),
+    tile(all??'–',urgent.length?urgent.length+' dringend'+(overdue?' · '+overdue+' fällig':''):'offene Aufgaben','aufgaben',null,all===null?'':urgent.length?'red':all?'amber':'green'),tile(open,open?'offene Aufträge':'Aufträge erledigt','aufgaben',null,S.orders?(open?'amber':'green'):''),
+    car?tile((soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'energie','tesla',soc<20?'red':soc<40?'amber':'green'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'energie','house',isOld(pv.time)?'amber':'green'):null),
+   urgent.length?h2('Kritisch'):null,urgent.length?group('Jetzt anstehend',urgent.length,()=>urgent.map(taskRow),'red'):null,
    el('h2',{'data-day':''},'Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),...errorCards()]},
  energie(){return energyView({el,card,sub,h2,link,btn,S,render,enter})},
  aufgaben(){const orders=S.orders||[],areas=[...new Set(tasks().map(t=>t.bereich))],urgent=critical();
-  return [h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[card(sub('Nichts Dringendes.'))]),
-   h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))]),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);return group(a,list.length,()=>list.map(taskRow))}),...errorCards()]},
+  return [h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[el('div',{class:'card stripe green'},el('p',{},'✓ Nichts Dringendes.'))]),
+   h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))],orders.some(o=>o.status==='offen')?'amber':'green'),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);const crit=list.map(t=>urgency(t,today())).filter(u=>u.critical);return group(a,list.length,()=>list.map(taskRow),crit.some(u=>u.days!==null&&u.days<=0)?'red':crit.length?'amber':'blue')}),...errorCards()]},
  mehr(){return [h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
    h2('System'),card(el('p',{},'JARVIS Version '+VERSION),sub(S.stamp||'Noch nicht geladen.')),el('div',{class:'menu'},btn('↻  Aktualisieren',refresh),btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
 };

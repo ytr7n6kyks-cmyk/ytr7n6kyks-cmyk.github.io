@@ -61,6 +61,7 @@ export const sheetRows=async(id,title)=>(await json(SHEETS+'/'+id+'?fields=sheet
 const esc=s=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 export const findFiles=async(where,extra={})=>(await json(DRIVE+'/files'+q({q:where+' and trashed=false',fields:'files(id,name,createdTime,modifiedTime,appProperties,webViewLink)',pageSize:'50',...extra}))).files||[];
 export const ownFileByName=async name=>(await findFiles(`name='${esc(name)}' and 'me' in owners`,{orderBy:'modifiedTime desc'}))[0];
+export const readBlob=async f=>(await call(DRIVE+'/files/'+f+'?alt=media')).blob();
 export const readText=async f=>(await call(DRIVE+'/files/'+f+'?alt=media')).text();
 export const exportText=async f=>(await call(DRIVE+'/files/'+f+'/export?mimeType=text/plain')).text();
 const appFile=async(role,parent)=>(await findFiles(`appProperties has { key='jarvis' and value='${role}' }`+(parent?` and '${parent}' in parents`:''),{orderBy:'createdTime'}))[0];
