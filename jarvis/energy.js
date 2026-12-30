@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=2.5';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.5';
-import {flow,hub,tyres,scene} from './graphics.js?v=2.5';
+import * as g from './google.js?v=2.6';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.6';
+import {flow,hub,tyres,scene} from './graphics.js?v=2.6';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 
@@ -39,7 +39,7 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
  const E=S.energy,c=S.config||{};
  const fact=(label,value,cls)=>el('div',{class:'fact'},el('span',{class:'s'},label),el('b',{class:cls},value));
  const facts=(...f)=>el('div',{class:'facts'},...f);
- const seg=(key,options)=>el('div',{class:'seg'},...options.map(([v,l])=>{const b=btn(l,()=>{S[key]=v;render();enter()});b.setAttribute('aria-pressed',S[key]===v);return b}));
+ const seg=(key,options)=>el('div',{class:'seg'},...options.map(([v,l])=>{const b=btn(l,()=>{S[key]=v;render()});b.setAttribute('aria-pressed',S[key]===v);return b}));
  const stamp=(t,extra)=>sub((extra?extra+' · ':'')+(t?'Stand '+t+(isOld(t)?' · veraltet':''):'Kein Stand'));
  const bars=(list,unit)=>{const max=Math.max(...list.map(x=>x.v||0),0.001);return el('div',{class:'bars'},...list.map(x=>el('div',{class:x.hot?'hot':''},el('span',{},x.v===null?'–':de(x.v,x.v<20?1:0)),el('i',{style:'height:'+Math.round((x.v||0)/max*90)+'px'}),el('small',{},x.l))),el('em',{class:'s'},unit))};
  const failed=Object.entries(E.failed||{}).map(([k,v])=>card(el('p',{class:'am'},({pv:'Live-Werte',days:'Tageswerte',balance:'Verbrauch',tariffs:'Tarife',car:'Tesla',carState:'Fahrzeugstatus',km:'Kilometer'}[k]||k)+': nicht geladen'),sub(v)));

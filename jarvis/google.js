@@ -49,8 +49,10 @@ export const addEvent=(cal,body)=>send(CAL+'/calendars/'+encodeURIComponent(cal)
 export async function mails(){
  const list=await json(GMAIL+'/messages'+q({q:'in:inbox newer_than:2d -category:promotions -category:social',maxResults:'15'}));
  return Promise.all((list.messages||[]).map(async m=>{const d=await json(GMAIL+'/messages/'+m.id+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject');
-  const h=n=>d.payload?.headers?.find(x=>x.name===n)?.value||'';return {id:d.id,thread:d.threadId,from:h('From').replace(/<.*>/,'').replace(/"/g,'').trim()||h('From'),subject:h('Subject')||'(ohne Betreff)',unread:(d.labelIds||[]).includes('UNREAD')}}));
+  const h=n=>d.payload?.headers?.find(x=>x.name===n)?.value||'';return {id:d.id,thread:d.threadId,from:h('From').replace(/<.*>/,'').replace(/"/g,'').trim()||h('From'),subject:h('Subject')||'(ohne Betreff)',unread:(d.labelIds||[]).includes('UNREAD'),important:(d.labelIds||[]).some(l=>l==='IMPORTANT'||l==='STARRED')}}));
 }
+export const searchMails=async(query,max)=>(await json(GMAIL+'/messages'+q({q:query,maxResults:String(max)}))).messages||[];
+export const message=(id,format)=>json(GMAIL+'/messages/'+id+'?format='+format+(format==='metadata'?'&metadataHeaders=From&metadataHeaders=Subject':''));
 export const trashMail=thread=>send(GMAIL+'/threads/'+thread+'/trash',{});
 
 /* Tabellen */
@@ -81,6 +83,12 @@ export async function setDone(task,value){
 }
 export async function setNews(key,item){
  const s=await loadState();s.data.done??={};s.data.news??={};if(item)s.data.news[key]=item;else delete s.data.news[key];const body=JSON.stringify(s.data);
+ if(s.id)await json(UPLOAD+'/files/'+s.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});else await createFile({name:'JARVIS-App-Stand.json',content:body,type:'application/json',role:'state'});
+ return s.data;
+}
+/** Stand in Drive ändern (Lieferungen, Archiv). Liest immer frisch, damit nichts überschrieben wird. */
+export async function editState(change){
+ const s=await loadState();s.data.done??={};change(s.data);const body=JSON.stringify(s.data);
  if(s.id)await json(UPLOAD+'/files/'+s.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});else await createFile({name:'JARVIS-App-Stand.json',content:body,type:'application/json',role:'state'});
  return s.data;
 }

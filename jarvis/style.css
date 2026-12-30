@@ -125,3 +125,6 @@ input[type=range]{padding:0;background:none;border:0;accent-color:var(--bl);heig
 
 .hello.pic{margin:-12px -12px 14px;animation:arrive .7s ease both}.hello.pic img{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
 .hello.pic>div{position:relative;margin:-10px 16px 0}.hello strong{display:block}
+.track{display:flex;gap:4px;margin:10px 0 6px}.track span{flex:1;min-width:0}.track i{display:block;height:6px;border-radius:3px;background:#ffffff1c}.track span.on i{background:#4fc3f7}.there .track span.on i{background:#4ccf8a}
+.track em{display:block;font-style:normal;font-size:10px;color:var(--mute);margin-top:3px;white-space:nowrap}.track span.on em{color:#dceeff}
+.pick{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #ffffff14}.pick input{width:22px;height:22px;flex:none}.pick span{display:block;min-width:0;overflow-wrap:anywhere}.actions.sticky{position:sticky;bottom:0;padding:10px 0;background:var(--bg,#08111c)}

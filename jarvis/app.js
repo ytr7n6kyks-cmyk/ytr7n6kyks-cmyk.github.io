@@ -1,7 +1,8 @@
-import * as g from './google.js?v=2.5';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.5';
-import {loadEnergy,energyView,isOld} from './energy.js?v=2.5';
-const VERSION='2.5';
+import * as g from './google.js?v=2.6';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.6';
+import * as post from './post.js?v=2.6';
+import {loadEnergy,energyView,isOld} from './energy.js?v=2.6';
+const VERSION='2.6';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -15,7 +16,7 @@ let toastTimer;
 function toast(text){const t=$('toast');($('sheet').open?$('sheet'):document.body).append(t);t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4000)}
 function problem(e){if(e.code==='login'){S.error='Die Anmeldung ist abgelaufen.';render()}toast(e.message||'Das hat nicht geklappt.')}
 
-const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,news:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',shift:10,costs:'month',media:'heat',errors:{},loading:false,stamp:''};
+const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,parcels:null,news:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',shift:10,costs:'month',media:'heat',errors:{},loading:false,stamp:''};
 const DEFAULT={empfaenger:['KI (Claude/ChatGPT)','Ich'],ausblenden:['Überraschungen'],regeln:[],aufgaben:[]};
 
 /* Laden: jeder Bereich für sich, damit ein Fehler nicht alles leert */
@@ -29,7 +30,8 @@ async function load(){
    part('Kalender',async()=>{await g.rememberAccount();const list=(await g.calendars()).filter(k=>!c.ausblenden.includes(k.summaryOverride||k.summary));S.all=list;
     const from=today()+'T00:00:00Z',to=addDays(today(),8)+'T00:00:00Z';const got=await Promise.allSettled(list.map(async k=>({name:k.summaryOverride||k.summary,events:await g.events(k.id,addDays(from.slice(0,10),-1)+'T00:00:00Z',to)})));
     S.cals=got.filter(r=>r.status==='fulfilled').map(r=>r.value);const bad=got.length-S.cals.length;if(bad)throw Error(bad+' von '+got.length+' Kalendern nicht geladen.')}),
-   part('Aufgaben',async()=>{S.state=(await g.loadState()).data;S.stateReady=true}),
+   part('Aufgaben',async()=>{S.state=(await g.loadState()).data;S.stateReady=true;if(Object.values(S.state.news||{}).some(expired))S.state=await g.editState(pruneNews)}),
+   part('Lieferungen',async()=>{S.parcels=await post.loadParcels()}),
    part('Aufträge',loadOrders),
    part('Mails',async()=>{S.mails=await g.mails()}),
    part('Neuigkeiten',async()=>{const f=await g.ownFileByName('JARVIS-Neuigkeiten.json');S.news=f?JSON.parse(await g.readText(f.id)):{items:[]}}),
@@ -49,9 +51,11 @@ const entries=d=>dayEntries(d,S.cals||[],S.config?.regeln);
 const evCard=x=>card(el('div',{class:'row'},el('span',{class:'t'},x.time),el('div',{class:'grow'},el('p',{},x.title),sub(x.cal))));
 const dayBlock=d=>{const l=entries(d);return l.length?l.map(evCard):[card(sub('Keine Einträge'))]};
 const errorCards=()=>Object.entries(S.errors).map(([k,v])=>card(el('p',{class:'am'},k+': nicht geladen'),sub(v)));
-const tile=(value,label,tab,inner,color)=>el('button',{type:'button',class:color,onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
+const tile=(value,label,tab,inner,color)=>el('button',{type:'button',class:color,onclick:()=>{if(inner&&tab!=='heute')S.energyTab=inner;if(tab==='heute'){document.querySelector(inner==='mail'?'[data-mail]':'[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
 // Neuigkeiten zu den Lieblingsthemen; die Datei legt Claude in Drive ab. Abgehakte wandern samt Text ins Archiv (Drive-Stand).
 const newsKey=x=>String(x.id||(x.topic+'|'+x.title));
+const expired=x=>!!x.title&&String(x.done).slice(0,10)<=addDays(today(),-7);
+const pruneNews=data=>{for(const [k,x] of Object.entries(data.news||{}))if(expired(x))data.news[k]={done:x.done}};
 async function moveNews(ev,key,item,done){const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setNews(key,item);toast(done);render()}catch(e){b.disabled=false;problem(e)}}
 function newsCard(x,archived){const key=newsKey(x),id='news:'+key,open=S.open.has(id);
  const head=el('button',{type:'button',class:'newshead','aria-expanded':String(open),onclick:()=>{open?S.open.delete(id):S.open.add(id);render()}},el('span',{class:'tag'},String(x.topic||'')),el('b',{},String(x.title||'')),el('span',{class:'s'},String(x.text||'')),el('span',{class:'more'},open?'Weniger ▴':'Lesen ▾'));
@@ -61,8 +65,8 @@ function newsSection(){const d=S.news;if(!d||!S.stateReady)return [];
  const list=(d.items||[]).filter(x=>!S.state.news?.[newsKey(x)]),stand=String(d.stand||'unbekannt').replace(' ',' um '),car=S.energy.car;
  return [h2('Neues für dich'),...(list.length?list.map(x=>newsCard(x)):[card(el('p',{},'Keine aktuellen Nachrichten.'),el('p',{class:'s small'},'Letztmalig aktualisiert am '+stand))]),
   list.length?el('p',{class:'s small'},'Letztmalig aktualisiert am '+stand+(car?.software?' · Dein Auto meldet '+car.software:'')):null]}
-function newsArchive(){const list=Object.values(S.state.news||{}).sort((a,b)=>String(b.done).localeCompare(String(a.done)));
- return group('Nachrichten-Archiv',list.length,()=>list.length?list.map(x=>newsCard(x,true)):[card(sub('Noch nichts abgehakt.'))])}
+function newsArchive(){const list=Object.values(S.state.news||{}).filter(x=>x.title&&!expired(x)).sort((a,b)=>String(b.done).localeCompare(String(a.done)));
+ return group('Nachrichten-Archiv',list.length,()=>list.length?list.map(x=>newsCard(x,true)):[card(sub('Nichts im Archiv. Einträge verschwinden nach 7 Tagen von selbst.'))])}
 function taskRow(t){const u=urgency(t,today());return el('div',{class:'card stripe '+(u.days!==null&&u.days<=0?'red':u.critical?'amber':'blue')},el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),u.label?el('p',{class:u.days<=0?'s rd':'s am'},u.label):null,sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
 const critical=()=>tasks().map(t=>({t,u:urgency(t,today())})).filter(x=>x.u.critical).sort((a,b)=>(a.u.days??99)-(b.u.days??99)).map(x=>x.t);
 /* Aufklappbarer Titel mit Anzahl */
@@ -70,15 +74,17 @@ function group(name,count,rows,color){const open=S.open.has(name);const head=el(
 const orderCard=o=>card(el('p',{},o.task||o.name),sub(['Für '+(o.who||'?'),o.status==='erledigt'?'✓ erledigt':'offen'].join(' · ')),o.result?sub('Ergebnis: '+o.result):null,el('div',{class:'actions'},link(o.link,'Öffnen'),navigator.share&&o.status!=='erledigt'?btn('Weiterleiten',()=>navigator.share({text:o.task}).catch(()=>{})):null));
 const VIEWS={
  heute(){
-  const tabs=el('div',{class:'seg'},...[['heute','Heute'],['woche','Woche']].map(([v,l])=>{const b=btn(l,()=>{S.dayTab=v;render();enter()});b.setAttribute('aria-pressed',S.dayTab===v);return b}));
+  const tabs=el('div',{class:'seg'},...[['heute','Heute'],['woche','Woche']].map(([v,l])=>{const b=btn(l,()=>{S.dayTab=v;render()});b.setAttribute('aria-pressed',S.dayTab===v);return b}));
   if(S.dayTab==='woche')return [tabs,...Array.from({length:7},(_,i)=>addDays(today(),i)).flatMap(d=>[h2(nice(d)),...dayBlock(d)]),...errorCards()];
   const now=new Date(),hello=el('div',{class:'hello'+(S.energy.photos?.start?' pic':'')},S.energy.photos?.start?el('img',{src:S.energy.photos.start,alt:'J.A.R.V.I.S. Command Center'}):null,el('div',{},el('strong',{},'Guten Tag, Babak.'),el('p',{},new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now)+' · KW '+week(today()))));
   const car=S.energy.car,pv=S.energy.pv,open=(S.orders||[]).filter(o=>o.status==='offen').length,urgent=critical();
   const n=S.cals?entries(today()).length:null,m=S.mails?S.mails.length:null,all=S.config?tasks().length:null,soc=car?.soc;
   const overdue=urgent.filter(t=>{const d=urgency(t,today()).days;return d!==null&&d<=0}).length;
-  return [hello,tabs,el('div',{class:'tiles'},tile(n??'–','Termine heute','heute',null,n===null?'':n?'amber':'green'),tile(m??'–',m===0?'Mails · alles erledigt':'Mails, 2 Tage','mehr',null,m===null?'':m?'amber':'green'),
+  return [hello,tabs,el('div',{class:'tiles'},tile(n??'–','Termine heute','heute',null,n===null?'':n?'amber':'green'),tile(m??'–',m===0?'Mails · alles erledigt':'Mails, 2 Tage','heute','mail',m===null?'':m?'amber':'green'),
     tile(all??'–',urgent.length?urgent.length+' dringend'+(overdue?' · '+overdue+' fällig':''):'offene Aufgaben','aufgaben',null,all===null?'':urgent.length?'red':all?'amber':'green'),tile(open,open?'offene Aufträge':'Aufträge erledigt','aufgaben',null,S.orders?(open?'amber':'green'):''),
     car?tile((soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'energie','tesla',soc<20?'red':soc<40?'amber':'green'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'energie','house',isOld(pv.time)?'amber':'green'):null),
+   ...mailSection(),
+   ...parcelSection(),
    ...newsSection(),
    urgent.length?h2('Kritisch'):null,urgent.length?group('Jetzt anstehend',urgent.length,()=>urgent.map(taskRow),'red'):null,
    el('h2',{'data-day':''},'Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),...errorCards()]},
@@ -87,15 +93,63 @@ const VIEWS={
   const pic=S.energy.photos?.aufgaben;
   return [pic?el('div',{class:'hello pic'},el('img',{src:pic,alt:'J.A.R.V.I.S. Aufgaben'})):null,h2('Kritisch & zeitnah · '+urgent.length),...(urgent.length?urgent.map(taskRow):[el('div',{class:'card stripe green'},el('p',{},'✓ Nichts Dringendes.'))]),
    h2('Alle Aufgaben · '+tasks().length),group('Aufträge',orders.filter(o=>o.status==='offen').length,()=>orders.length?orders.map(orderCard):[card(sub('Noch keine. Mit ＋ anlegen.'))],orders.some(o=>o.status==='offen')?'amber':'green'),...areas.map(a=>{const list=tasks().filter(t=>t.bereich===a);const crit=list.map(t=>urgency(t,today())).filter(u=>u.critical);return group(a,list.length,()=>list.map(taskRow),crit.some(u=>u.days!==null&&u.days<=0)?'red':crit.length?'amber':'blue')}),...errorCards()]},
- mehr(){return [newsArchive(),h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
+ mehr(){return [el('div',{class:'menu'},btn('🧹  E-Mails bereinigen',cleanMails)),newsArchive(),h2('Mails'),...(S.mails?.length?S.mails.map(mailCard):[card(sub(S.mails?'Keine neuen Mails.':'Noch nicht geladen.'))]),
    h2('System'),card(el('p',{},'JARVIS Version '+VERSION),sub(S.stamp||'Noch nicht geladen.')),el('div',{class:'menu'},btn('↻  Aktualisieren',refresh),btn('Checkpoint anlegen',checkpoint),btn('Neu bei Google anmelden',g.login),btn('Abmelden',()=>{g.logout();location.reload()},'danger')),...errorCards()]}
 };
 function mailCard(m){let armed=false;const del=btn('Löschen',async()=>{if(!armed){armed=true;del.textContent='Wirklich in den Papierkorb?';return}del.disabled=true;try{await g.trashMail(m.thread);S.mails=S.mails.filter(x=>x.thread!==m.thread);toast('✓ Im Papierkorb');render()}catch(e){del.disabled=false;problem(e)}},'danger');
  return card(el('p',{class:m.unread?'':'s'},m.subject),sub(m.from),el('div',{class:'actions'},link('https://mail.google.com/mail/u/0/#inbox/'+m.thread,'Öffnen'),del))}
+/* E-Mail-Verwaltung */
+function mailSection(){
+ const list=S.mails?[...S.mails].sort((a,b)=>(b.important+b.unread*2)-(a.important+a.unread*2)).slice(0,5):null;
+ return [el('h2',{'data-mail':''},'E-Mail-Verwaltung'),...(list?.length?list.map(mailCard):[card(sub(list?'Keine neuen Mails.':'Noch nicht geladen.'))]),
+  el('div',{class:'menu'},btn('🧹  Mails bereinigen',cleanMails))];
+}
+function cleanMails(){
+ const box=el('div',{},el('p',{},'Ich suche Werbung und alte Versandmeldungen …'));sheet('Mails bereinigen',box);
+ post.findJunk().then(groups=>{
+  const picked=new Set(groups.flatMap(([,items])=>items.map(x=>x.thread)));
+  if(!picked.size){box.replaceChildren(el('p',{},'✓ Nichts zu bereinigen.'));return}
+  const go=btn('',async()=>{go.disabled=true;let n=0,failed=0;for(const t of picked){go.textContent='Lösche '+(++n)+' von '+picked.size+' …';try{await g.trashMail(t)}catch(e){failed++;if(e.code==='login'){problem(e);break}}}
+   box.replaceChildren(el('p',{},failed?'⚠ '+(n-failed)+' verschoben, '+failed+' nicht.':'✓ '+n+' Mails in den Papierkorb verschoben.'));try{S.mails=await g.mails()}catch(e){problem(e)}render()},'primary');
+  const label=()=>{go.textContent=picked.size+' in den Papierkorb';go.disabled=!picked.size};label();
+  box.replaceChildren(el('p',{class:'s'},'Haken weg = Mail bleibt. Rechnungen, Steuerliches, Markiertes und Wichtiges sind nicht dabei. Im Papierkorb 30 Tage wiederherstellbar.'),
+   ...groups.filter(([,items])=>items.length).flatMap(([name,items])=>[h2(name+' · '+items.length),...items.map(x=>{const c=el('input',{type:'checkbox'});c.checked=true;c.onchange=()=>{c.checked?picked.add(x.thread):picked.delete(x.thread);label()};return el('label',{class:'pick'},c,el('span',{},el('b',{},x.from),el('span',{class:'s'},x.subject)))})]),
+   el('div',{class:'actions sticky'},go));
+ },e=>{box.replaceChildren(el('p',{class:'am'},'Nicht geladen: '+e.message));if(e.code==='login')problem(e)});
+}
+/* Lieferungen */
+async function changeState(ev,change,done){const b=ev?.currentTarget;if(b)b.disabled=true;try{S.state=await g.editState(change);toast(done);render()}catch(e){if(b)b.disabled=false;problem(e)}}
+function parcelCard(p){
+ const url=post.trackUrl(p.carrier,p.num);
+ return el('div',{class:'card parcel'+(p.step===4?' there':'')},el('p',{},p.shop),sub(p.subject),
+  p.step?el('div',{class:'track','aria-label':post.STEPS[p.step-1]},...post.STEPS.map((l,i)=>el('span',{class:i<p.step?'on':''},el('i'),el('em',{},l)))):null,
+  p.num?sub([p.carrier,p.num].filter(Boolean).join(' · ')):null,
+  el('div',{class:'actions'},url?link(url,'Verfolgen'):null,p.thread?link('https://mail.google.com/mail/u/0/#all/'+p.thread,'Mail'):null,
+   btn(p.manual?'Entfernen':'✓ Erledigt',ev=>changeState(ev,d=>{if(p.manual)delete d.manual?.[p.num];else (d.parcels??={})[p.key]=today()},'✓ Ausgeblendet'))));
+}
+function addParcel(){
+ const num=el('input',{required:'',autocapitalize:'characters',autocomplete:'off',placeholder:'z. B. 00340434…'}),name=el('input',{placeholder:'z. B. Schuhe'}),who=el('select',{},...post.carrierNames.map(c=>el('option',{},c)));
+ const ok=el('button',{type:'submit',class:'primary'},'Hinzufügen');
+ sheet('Sendung verfolgen',el('form',{onsubmit:async ev=>{ev.preventDefault();const n=num.value.replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{8,34}$/.test(n)){toast('Bitte die Sendungsnummer prüfen.');return}ok.disabled=true;
+  try{S.state=await g.editState(d=>{(d.manual??={})[n]={num:n,carrier:who.value,name:name.value.trim(),added:today()}});$('sheet').close();toast('✓ Gespeichert');render()}catch(e){ok.disabled=false;problem(e)}}},
+  el('label',{},'Sendungsnummer',num),el('label',{},'Versanddienst',who),el('label',{},'Bezeichnung (freiwillig)',name),ok));
+}
+function parcelSection(){
+ if(!S.stateReady)return [];
+ const hidden=S.state.parcels||{},old=Date.now()-2*864e5;
+ const found=(S.parcels||[]).filter(p=>!hidden[p.key]&&!(p.step===4&&p.date<old)).sort((a,b)=>(a.step===4)-(b.step===4)||b.step-a.step||b.date-a.date);
+ const manual=Object.values(S.state.manual||{}).filter(m=>!found.some(p=>p.num===m.num)).map(m=>({...m,key:m.num,shop:m.name||'Eigene Sendung',subject:'Von dir eingetragen · Stand unter „Verfolgen“',step:0,manual:true}));
+ const all=[...manual,...found];
+ return [h2('Lieferungen'),...(all.length?all.map(parcelCard):[card(sub(S.parcels?'Keine offenen Lieferungen.':'Noch nicht geladen.'))]),
+  all.some(p=>p.step)?el('p',{class:'s small'},'Stand laut Versandmails der letzten 3 Wochen.'):null,
+  el('div',{class:'menu'},btn('＋  Sendungsnummer eintragen',addParcel))];
+}
 function render(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false'));
  light();
- const v=$('view');
+ const v=$('view'),y=window.scrollY,same=v.dataset.tab===S.tab;v.dataset.tab=S.tab;
+ // Gleiche Seite neu gezeichnet: Höhe halten, bis die Bilder wieder da sind, sonst springt die Ansicht nach oben.
+ if(same){v.style.minHeight=v.offsetHeight+'px';queueMicrotask(()=>{window.scrollTo(0,y);Promise.allSettled([...v.querySelectorAll('img')].map(i=>i.decode())).then(()=>{v.style.minHeight=''})})}else v.style.minHeight='';
  if(!g.hasToken()){v.replaceChildren(card(el('p',{},S.error||(g.wasConnected()?'Die Anmeldung gilt jeweils eine Stunde.':'Verbinde JARVIS mit deinem Google-Konto.')),sub('Deine Daten bleiben in Google. In dieser App liegt nichts davon auf einem fremden Server.'),el('div',{class:'actions'},btn('Mit Google anmelden',g.login,'primary'))));return}
  const missing=g.missingScopes();v.replaceChildren(...[missing.length?card(el('p',{class:'am'},'Bei der Anmeldung fehlen Haken: '+missing.join(', ')),el('div',{class:'actions'},btn('Erneut anmelden',g.login))):null,...(VIEWS[S.tab]||VIEWS.heute)()].filter(Boolean));
 }
