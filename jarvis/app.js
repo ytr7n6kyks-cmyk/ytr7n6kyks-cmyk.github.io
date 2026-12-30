@@ -1,7 +1,7 @@
-import * as g from './google.js?v=1.4';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=1.4';
-import {loadEnergy,energyView,isOld} from './energy.js?v=1.4';
-const VERSION='1.4';
+import * as g from './google.js?v=1.5';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=1.5';
+import {loadEnergy,energyView,isOld} from './energy.js?v=1.5';
+const VERSION='1.5';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -45,7 +45,7 @@ async function loadOrders(){
 /* Ansichten */
 const tasks=()=>(S.config?.aufgaben||[]).filter(t=>!S.state.done?.[t.id]);
 const entries=d=>dayEntries(d,S.cals||[],S.config?.regeln);
-const evCard=x=>el('div',{class:'card stripe '+(/urlaub|ferien|feiertag|geschlossen|silvester|neujahr/i.test(x.title+' '+x.cal)?'green':x.time==='Ganztägig'?'blue':'amber')},el('div',{class:'row'},el('span',{class:'t'},x.time),el('div',{class:'grow'},el('p',{},x.title),sub(x.cal))));
+const evCard=x=>card(el('div',{class:'row'},el('span',{class:'t'},x.time),el('div',{class:'grow'},el('p',{},x.title),sub(x.cal))));
 const dayBlock=d=>{const l=entries(d);return l.length?l.map(evCard):[card(sub('Keine Einträge'))]};
 const errorCards=()=>Object.entries(S.errors).map(([k,v])=>card(el('p',{class:'am'},k+': nicht geladen'),sub(v)));
 const tile=(value,label,tab,inner,color)=>el('button',{type:'button',class:color,onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));

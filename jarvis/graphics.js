@@ -7,18 +7,19 @@ const ICON={
  battery:'<rect x="-7" y="-9" width="14" height="20" rx="3"/><path d="M-3-12h6M-3 5h6M-3 0h6"/>',
  wallbox:'<rect x="-8" y="-11" width="13" height="20" rx="3"/><path d="M-4-6h5M5 0h3v7a3 3 0 0 0 4 0v-9M-1 1l-3 4h4l-3 4"/>'
 };
-/** Energiefluss. Werte in Watt; Netz > 0 = Bezug, Speicher > 0 = Entladen. */
+/** Energiefluss mit dem Haus in der Mitte. Werte in Watt; Netz > 0 = Bezug, Speicher > 0 = Entladen. */
 export function flow(p,watt){
- const hub=[170,148];
- const node=([x,y],icon,color,name,value,above)=>`<g transform="translate(${x} ${y})"><circle r="27" fill="url(#ball)" stroke="${color}" stroke-width="2"/><g class="ico" stroke="${color}">${ICON[icon]}</g><text y="${above?-49:43}" class="v">${value}</text><text y="${above?-36:56}" class="n">${name}</text></g>`;
- const line=([x,y],color,power,toHub)=>{const on=Math.abs(power||0)>5,from=toHub?[x,y]:hub,to=toHub?hub:[x,y],speed=Math.max(.45,2.2-Math.log10(Math.abs(power||1))*.45);
-  return `<path d="M${x} ${y}L${hub[0]} ${hub[1]}" class="rail"/>`+(on?`<path d="M${from}L${to}" class="run" stroke="${color}" style="animation-duration:${speed.toFixed(2)}s"/>`:'')};
- const P=[170,66],G=[48,148],H=[292,148],B=[96,236],W=[244,236];
- return box(`<svg viewBox="0 0 340 302" role="img" aria-label="Energiefluss"><defs><radialGradient id="ball" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#2A4560"/><stop offset="1" stop-color="#0A121E"/></radialGradient></defs>
- ${line(P,'#F2B857',p.pv,true)}${line(G,'#6FD3EF',p.grid,p.grid>0)}${line(H,'#EAF2F8',p.house,false)}${line(B,'#63D6A8',p.battery,p.battery>0)}${line(W,'#6FD3EF',p.wallbox,false)}
- <circle cx="170" cy="148" r="9" fill="#6FD3EF" class="hub"/>
- ${node(P,'sun','#F2B857','PV-ANLAGE',watt(p.pv),true)}${node(G,'grid','#6FD3EF',p.grid<0?'EINSPEISUNG':'NETZBEZUG',watt(p.grid))}${node(H,'house','#EAF2F8','HAUS',watt(p.house))}
- ${node(B,'battery','#63D6A8','SPEICHER '+(p.soc??'–')+' %',watt(p.battery))}${node(W,'wallbox','#6FD3EF','WALLBOX',watt(p.wallbox))}</svg>`);
+ const C=[170,166],P=[170,58],G=[52,166],W=[288,166],B=[170,274];
+ const line=(from,to,color,power)=>{const speed=Math.max(.5,2.2-Math.log10(Math.abs(power||1))*.45);
+  return `<path d="M${from}L${to}" class="rail"/>`+(Math.abs(power||0)>5?`<path d="M${from}L${to}" class="run" stroke="${color}" style="animation-duration:${speed.toFixed(2)}s"/>`:'')};
+ const node=([x,y],icon,color,name,value,side)=>{const t=side==='top'?[0,-46,-34]:side==='bottom'?[0,44,57]:[0,43,56];
+  return `<g transform="translate(${x} ${y})"><circle r="26" fill="#0D1724" stroke="${color}" stroke-width="1.6"/><g class="ico" stroke="${color}">${ICON[icon]}</g><text y="${t[1]}" class="v">${value}</text><text y="${t[2]}" class="n">${name}</text></g>`};
+ const imp=p.grid>=0,dis=p.battery>=0;
+ return box(`<svg viewBox="0 0 340 340" role="img" aria-label="Energiefluss: Hausverbrauch in der Mitte">
+ ${line(P,C,'#F2B857',p.pv)}${line(imp?G:C,imp?C:G,'#6FD3EF',p.grid)}${line(dis?B:C,dis?C:B,'#63D6A8',p.battery)}${line(C,W,'#C9D8E6',p.wallbox)}
+ <circle cx="${C[0]}" cy="${C[1]}" r="54" fill="#0D1724" stroke="#EAF2F8" stroke-width="2"/>
+ <g transform="translate(170 140)" class="ico" stroke="#EAF2F8">${ICON.house}</g><text x="170" y="177" class="v" style="font-size:19px">${watt(p.house)}</text><text x="170" y="192" class="n">HAUSVERBRAUCH</text>
+ ${node(P,'sun','#F2B857','PV-ERZEUGUNG',watt(p.pv),'top')}${node(G,'grid','#6FD3EF',imp?'NETZBEZUG':'EINSPEISUNG',watt(Math.abs(p.grid||0)))}${node(B,'battery','#63D6A8',(Math.abs(p.battery||0)<=5?'SPEICHER':dis?'AUS SPEICHER':'IN SPEICHER')+' · '+(p.soc??'–')+' %',watt(Math.abs(p.battery||0)),'bottom')}${node(W,'wallbox','#C9D8E6','WALLBOX',watt(p.wallbox))}</svg>`);
 }
 /** Reifendruck von oben. tyres: [{value,warn}] in der Reihenfolge VL, VR, HL, HR */
 export function tyres(list){
@@ -32,13 +33,20 @@ export function tyres(list){
  <path d="M84 55h32M204 55h32M84 139h32M204 139h32" stroke="#2A455C" stroke-dasharray="3 3"/>
  ${text(78,52,0,'VL','end')}${text(242,52,1,'VR','start')}${text(78,136,2,'HL','end')}${text(242,136,3,'HR','start')}</svg>`);
 }
-/** Wallbox mit Kabel zum Auto; Strom läuft nur, wenn wirklich geladen wird. */
-export function charger(power,watt){
- const on=power>5,color=on?'#63D6A8':'#6FD3EF';
- return box(`<svg viewBox="0 0 320 170" role="img" aria-label="Wallbox"><defs><linearGradient id="wb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F5066"/><stop offset="1" stop-color="#0C1826"/></linearGradient></defs>
- <rect x="24" y="18" width="80" height="116" rx="18" fill="url(#wb)" stroke="${color}" stroke-width="2"/><circle cx="64" cy="62" r="23" fill="#08111C" stroke="${color}" stroke-width="4" class="${on?'charge':'hub'}" stroke-dasharray="${on?'110 35':'145'}"/><path d="M68 48 55 66h9l-4 13 14-19h-9z" fill="${color}"/>
- <path d="M64 134v8c0 24 40 28 66 6s22-40 46-40" fill="none" stroke="#23384B" stroke-width="7" stroke-linecap="round"/>${on?`<path d="M64 134v8c0 24 40 28 66 6s22-40 46-40" class="run" stroke="${color}"/>`:''}
- <path d="M170 126v-13c0-7 5-11 14-13l18-3c16-19 34-27 58-27 25 0 39 13 47 31 8 3 11 8 11 16v9c0 3-2 5-6 5H175c-3 0-5-2-5-5z" fill="url(#wb)" stroke="#6FD3EF" stroke-width="1.5"/>
- <path d="M212 96c12-13 26-18 44-18v19zM262 78c15 1 25 8 32 20h-32z" fill="#08111C" stroke="#3E7290"/><circle cx="200" cy="131" r="15" fill="#08111C" stroke="#8FA3B5" stroke-width="4"/><circle cx="286" cy="131" r="15" fill="#08111C" stroke="#8FA3B5" stroke-width="4"/><circle cx="178" cy="108" r="4" fill="${color}" class="hub"/>
- <text x="180" y="30" text-anchor="middle" class="v" style="fill:${color};font-size:22px">${watt(power)}</text><text x="180" y="46" text-anchor="middle" class="n">${on?'LÄDT':'KEINE LADUNG'}</text></svg>`);
+/** Fahrzeug mit Wandladestation dahinter. photo: freigestelltes Bild (900 x 543). */
+export function scene({photo,plugged,charging}){
+ const color=charging?'#63D6A8':'#8FA3B5';
+ const cable=plugged?'M329 34C329 62 362 56 356 74S338 88 326 80':'M322 34C306 66 360 70 338 34';
+ const node=box(`<svg viewBox="0 -44 360 288" role="img" aria-label="${charging?'Fahrzeug lädt an der Wallbox':plugged?'Fahrzeug an der Wallbox angeschlossen':'Fahrzeug nicht angeschlossen'}">
+ <defs><radialGradient id="floor"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+ <linearGradient id="unit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#59636E"/><stop offset=".45" stop-color="#2A323C"/><stop offset="1" stop-color="#10151C"/></linearGradient></defs>
+ <rect x="326.500" y="30" width="5" height="80" rx="2" fill="#1B222B"/>
+ <rect x="312" y="-36" width="34" height="72" rx="16" fill="url(#unit)"/><rect x="316" y="-32" width="26" height="64" rx="13" fill="#05080D"/><rect x="327.500" y="-20" width="3" height="34" rx="1.500" fill="${color}" class="${charging?'glow':''}"/>
+ <ellipse cx="160" cy="205" rx="165" ry="30" fill="url(#floor)"/>
+ <image x="4" y="36" width="330" height="199"/>
+ <path d="${cable}" fill="none" stroke="#3A444F" stroke-width="4.500" stroke-linecap="round"/>${charging?`<path d="${cable}" class="run" stroke="#63D6A8" style="stroke-width:2.500"/>`:''}
+ ${plugged?`<circle cx="325" cy="80" r="4" fill="${charging?'#63D6A8':'#C9D8E6'}" class="${charging?'glow':''}"/>`:''}</svg>`);
+ node.querySelector('image').setAttribute('href',photo);
+ node.className='art scene';
+ return node;
 }

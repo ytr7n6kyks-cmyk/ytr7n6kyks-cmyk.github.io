@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=1.4';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=1.4';
-import {flow,tyres,charger} from './graphics.js?v=1.4';
+import * as g from './google.js?v=1.5';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=1.5';
+import {flow,tyres,scene} from './graphics.js?v=1.5';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 
@@ -20,7 +20,7 @@ export async function loadEnergy(c,out){
   job('carState',()=>last(c.tesla,'Fahrzeugstatus!A2:T5000'));
   job('km',()=>last(c.tesla,'Kilometerhistorie!A2:E5000'));
  }
- if(!out.photo)jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_Tesla_Originalreferenz.jpg');if(f)out.photo=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
+ if(!out.photo)jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_Tesla_Freisteller.webp');if(f)out.photo=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
  await Promise.all(jobs);
 }
 
@@ -43,18 +43,21 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
 
  const traffic=rows=>{const rank={green:0,amber:1,red:2},list=rows.map(([name,t,key])=>{const bad=E.failed?.[key],color=bad||!t?'red':isOld(t)?'amber':'green';return {name,color,text:bad?'nicht gelesen':t?String(t).replace(',','')+' · '+age(ageMinutes(t)):'noch nicht gelesen'}}),worst=list.reduce((a,b)=>rank[b.color]>rank[a]?b.color:a,'green');
   return el('div',{class:'card status '+worst},el('div',{class:'statushead'},el('span',{class:'dots','data-color':worst},el('i'),el('i'),el('i')),el('b',{},{green:'Aktuell gelesen',amber:'Gelesen, aber älter',red:'Nicht vollständig gelesen'}[worst])),...list.map(x=>el('div',{class:'source'},el('i',{class:x.color}),el('span',{},x.name),el('b',{},x.text))))};
+ // Jede Seite zeigt, was ihre eigene Quelle meldet: Wallbox-Seite die Wallbox, Tesla-Seite das Fahrzeug (letzter Stand).
+ const boxState=()=>{const s=String(E.pv?.status||'').toLowerCase(),charging=(E.pv?.wallbox||0)>5;
+  return {charging,plugged:charging||(/lädt|angeschlossen|verbunden|charging|preparing|suspended|finishing/.test(s)&&!/nicht|disconnected/.test(s))}};
+ const carState_=()=>{const s=E.car?.status;return {charging:s==='Charging',plugged:['Charging','Complete','Stopped','NoPower'].includes(s)}};
  function house(){
   const p=E.pv,period=S.period,key=period==='day'?today():period==='month'?today().slice(0,7):today().slice(0,4),r=(E.balance||[]).find(x=>x[0]===key);
   const days=(E.days||[]).slice(-7);
-  return [traffic([['PV, Speicher und Netz',p?.time,'pv']]),h2('Energiefluss'),card(p?el('div',{},flow(p,watt),facts(fact('PV',watt(p.pv),'gr'),fact('Haus',watt(p.house)),fact('Speicher',(p.soc??'–')+' %'),
-     fact(p.battery<0?'Speicher lädt':p.battery>0?'Speicher entlädt':'Speicherleistung',watt(p.battery)),fact(p.grid<0?'Einspeisung':'Netzbezug',watt(p.grid),p.grid>0?'am':'gr'),fact('Wallbox',watt(p.wallbox))),stamp(p.time)):sub('Noch keine Werte.')),
+  return [traffic([['PV, Speicher und Netz',p?.time,'pv']]),h2('Energiefluss'),card(p?el('div',{},flow(p,watt),stamp(p.time)):sub('Noch keine Werte.')),
    h2('Verbrauch'),seg('period',[['day','Heute'],['month','Monat'],['year','Jahr']]),
    card(r?el('div',{},facts(fact('Hausverbrauch',kwh(r[6])),fact('PV-Ertrag',kwh(r[1]),'gr'),fact('Netzbezug',kwh(r[2]),'am'),fact('Einspeisung',kwh(r[3])),fact('Speicher geladen',kwh(r[4])),fact('Speicher entladen',kwh(r[5]))),sub([r[15],r[14]?r[7]+' von '+r[14]+' Tagen':''].filter(Boolean).join(' · '))):sub('Für diesen Zeitraum liegt nichts vor.')),
    days.length?h2('Hausverbrauch, letzte '+days.length+' Tage'):null,days.length?card(bars(days.map(d=>({v:num(d[7]),l:d[0].slice(8)+'.'+d[0].slice(5,7)+'.'})),'kWh')):null];
  }
  function wallbox(){
   const p=E.pv,days=E.days||[],month=days.filter(d=>d[0].startsWith(today().slice(0,7)));const sum=month.reduce((a,d)=>a+(num(d[10])||0),0),week=days.slice(-7);
-  return [traffic([['Wallbox (AlphaESS)',p?.time,'pv']]),h2('Wallbox'),card(p?el('div',{},charger(p.wallbox,watt),facts(fact('Ladeleistung',watt(p.wallbox),p.wallbox>0?'gr':null),fact('Status',p.status||'–')),stamp(p.time)):sub('Noch keine Werte.'),el('div',{class:'actions'},link(c.wallboxSteuerung,'Wallbox-Steuerung öffnen'))),
+  return [traffic([['Wallbox (AlphaESS)',p?.time,'pv']]),h2('Wallbox'),p&&E.photo?el('div',{class:'hero'},el('div',{class:'headline'},el('div',{class:'big '+(p.wallbox>5?'gr':'white')},watt(p.wallbox)),el('p',{class:'s'},boxState().charging?'Lädt':boxState().plugged?'Angeschlossen, lädt nicht':'Kein Ladevorgang')),scene({photo:E.photo,...boxState()})):null,card(p?el('div',{},facts(fact('Ladeleistung',watt(p.wallbox),p.wallbox>0?'gr':null),fact('Status',p.status||'–')),stamp(p.time)):sub('Noch keine Werte.'),el('div',{class:'actions'},link(c.wallboxSteuerung,'Wallbox-Steuerung öffnen'))),
    month.length?card(facts(fact('Geladen diesen Monat',de(sum,1)+' kWh'),fact('Heute',kwh(month.find(d=>d[0]===today())?.[10]))),sub('EV-Zähler von AlphaESS, als Rohwert noch nicht bestätigt.')):null,
    week.length?h2('Ladung, letzte '+week.length+' Tage'):null,week.length?card(bars(week.map(d=>({v:num(d[10]),l:d[0].slice(8)+'.'+d[0].slice(5,7)+'.'})),'kWh')):null];
  }
@@ -64,7 +67,7 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
   const warn=s&&[6,7,8,9].some(i=>s[i]&&s[i]!=='Keine');
   const names=['vorne links','vorne rechts','hinten links','hinten rechts'],open=s?names.filter((n,i)=>s[11+i]&&s[11+i]!=='Geschlossen'):[];
   const level=a?.soc<20?'low':a?.soc<40?'mid':'';
-  return [traffic([['Akku und Fahrt',a?.time,'car'],['Status und Reifen',s?.[1],'carState']]),h2('Fahrzeug'),card(a?el('div',{},E.photo?el('img',{class:'car',src:E.photo,alt:'Fahrzeug'}):null,el('div',{class:'big '+level},(a.soc??'–')+' %'),el('div',{class:'meter '+level+(a.status==='Charging'?' charging':'')},el('i',{style:'width:'+Math.min(100,a.soc||0)+'%'}),el('u',{style:'left:'+Math.min(100,a.limit||100)+'%'})),facts(fact('Reichweite',a.range?a.range+' km':'–'),fact('Ladelimit',(a.limit??'–')+' %'),fact('Ladestatus',CHARGE[a.status]||a.status||'–'),fact('Kilometerstand',k?.[2]?num(k[2]).toLocaleString('de-DE')+' km':'–'),fact('Innen',a.inside?a.inside+' °C':'–'),fact('Außen',a.outside?a.outside+' °C':'–')),stamp(a.time,a.software?'Software '+a.software:''),k?sub('Kilometer vom '+String(k[0]).slice(0,10)):null):sub('Noch keine Werte.')),
+  return [traffic([['Akku und Fahrt',a?.time,'car'],['Status und Reifen',s?.[1],'carState']]),h2('Fahrzeug'),a?el('div',{class:'hero'},el('div',{class:'headline'},el('div',{class:'big '+(level||'white')},(a.soc??'–')+' %'),el('p',{class:'s'},(a.range?a.range+' km · ':'')+(CHARGE[a.status]||a.status||''))),el('div',{class:'meter '+level+(a.status==='Charging'?' charging':'')},el('i',{style:'width:'+Math.min(100,a.soc||0)+'%'}),el('u',{style:'left:'+Math.min(100,a.limit||100)+'%'})),E.photo?scene({photo:E.photo,...carState_()}):null):null,card(a?el('div',{},facts(fact('Reichweite',a.range?a.range+' km':'–'),fact('Ladelimit',(a.limit??'–')+' %'),fact('Ladestatus',CHARGE[a.status]||a.status||'–'),fact('Kilometerstand',k?.[2]?num(k[2]).toLocaleString('de-DE')+' km':'–'),fact('Innen',a.inside?a.inside+' °C':'–'),fact('Außen',a.outside?a.outside+' °C':'–')),stamp(a.time,a.software?'Software '+a.software:''),k?sub('Kilometer vom '+String(k[0]).slice(0,10)):null):sub('Noch keine Werte.')),
    s?card(facts(fact('Verriegelung',s[10]||'–'),fact('Wächtermodus',s[17]||'–'),fact('Türen',open.length?'Offen: '+open.join(', '):s[11]?'Geschlossen':'–',open.length?'am':null),fact('Frunk',s[15]||'–'),fact('Kofferraum',s[16]||'–'),fact('Software-Update',(s[18]||'').trim()||'Keins gemeldet')),stamp(s[1])):null,
    s?h2('Reifendruck'):null,s?card(tyres([0,1,2,3].map(i=>({value:num(s[2+i])===null?'–':num(s[2+i]).toLocaleString('de-DE',{maximumFractionDigits:3}),warn:!!(s[6+i]&&s[6+i]!=='Keine')}))),el('p',{class:warn?'rd':'gr'},warn?'Reifendruckwarnung gemeldet':'Keine Warnung gemeldet')):null,
    h2('Mobility Control'),card(el('div',{class:'grid2'},control('set_charge_limit&value=80','Zuhause 80 %'),control('set_charge_limit&value=95','Dienst 95 %'),control('set_charge_limit&value=100','Reise 100 %'),control('set_charging_amps&value=16','Strom 16 A'),control('charge_start','Laden starten'),control('charge_stop','Laden stoppen')),el('div',{class:'actions'},link(c.teslaSteuerung,'Freigabeseite öffnen')),sub('Ein Tipp öffnet deine Freigabeseite mit diesem Befehl. Geschaltet wird erst, wenn du dort freigibst.'))];
