@@ -39,6 +39,6 @@ export function scene({photos,plugged,charging}){
  if(!src)return null;
  const d=document.createElement('div'),img=document.createElement('img');
  d.className='art scene'+(charging?' charging':'');
- img.src=src;img.alt=charging?'Fahrzeug lädt an der Wallbox':plugged?'Fahrzeug an der Wallbox angeschlossen':'Fahrzeug, nicht angesteckt';
+ img.src=src;img.alt=charging?'Fahrzeug lädt an der Wallbox':plugged?'Fahrzeug mit Wallbox':'Fahrzeug';
  d.append(img);return d;
 }
