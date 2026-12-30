@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=1.9';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=1.9';
-import {flow,tyres,scene} from './graphics.js?v=1.9';
+import * as g from './google.js?v=2.0';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=2.0';
+import {flow,tyres,scene} from './graphics.js?v=2.0';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 

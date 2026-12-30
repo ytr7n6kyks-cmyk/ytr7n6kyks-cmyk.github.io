@@ -1,7 +1,7 @@
-import * as g from './google.js?v=1.9';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=1.9';
-import {loadEnergy,energyView,isOld} from './energy.js?v=1.9';
-const VERSION='1.9';
+import * as g from './google.js?v=2.0';
+import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.0';
+import {loadEnergy,energyView,isOld} from './energy.js?v=2.0';
+const VERSION='2.0';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -15,7 +15,7 @@ let toastTimer;
 function toast(text){const t=$('toast');($('sheet').open?$('sheet'):document.body).append(t);t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4000)}
 function problem(e){if(e.code==='login'){S.error='Die Anmeldung ist abgelaufen.';render()}toast(e.message||'Das hat nicht geklappt.')}
 
-const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',shift:10,costs:'month',media:'heat',errors:{},loading:false,stamp:''};
+const S={tab:'heute',config:null,cals:null,all:[],state:{done:{}},orders:null,mails:null,news:null,energy:{failed:{}},open:new Set(),dayTab:'heute',energyTab:'house',period:'month',shift:10,costs:'month',media:'heat',errors:{},loading:false,stamp:''};
 const DEFAULT={empfaenger:['KI (Claude/ChatGPT)','Ich'],ausblenden:['Überraschungen'],regeln:[],aufgaben:[]};
 
 /* Laden: jeder Bereich für sich, damit ein Fehler nicht alles leert */
@@ -32,6 +32,7 @@ async function load(){
    part('Aufgaben',async()=>{S.state=(await g.loadState()).data}),
    part('Aufträge',loadOrders),
    part('Mails',async()=>{S.mails=await g.mails()}),
+   part('Neuigkeiten',async()=>{const f=await g.ownFileByName('JARVIS-Neuigkeiten.json');S.news=f?JSON.parse(await g.readText(f.id)):{items:[]}}),
    part('Energie & Tesla',()=>loadEnergy(c,S.energy))
   ]);
   S.loadedAt=berlin().slice(11,16);S.stamp='Aktualisiert '+berlin().slice(11,16)+' Uhr';
@@ -49,6 +50,11 @@ const evCard=x=>card(el('div',{class:'row'},el('span',{class:'t'},x.time),el('di
 const dayBlock=d=>{const l=entries(d);return l.length?l.map(evCard):[card(sub('Keine Einträge'))]};
 const errorCards=()=>Object.entries(S.errors).map(([k,v])=>card(el('p',{class:'am'},k+': nicht geladen'),sub(v)));
 const tile=(value,label,tab,inner,color)=>el('button',{type:'button',class:color,onclick:()=>{if(inner)S.energyTab=inner;if(tab==='heute'){document.querySelector('[data-day]')?.scrollIntoView({behavior:'smooth'});return}go(tab)}},el('b',{},value),el('span',{class:'s'},label));
+// Neuigkeiten zu den Lieblingsthemen; die Datei legt Claude in Drive ab.
+function newsSection(){const d=S.news;if(!d?.items?.length)return [];
+ const car=S.energy.car,safe=u=>/^https:\/\//.test(u||'');
+ return [h2('Neues für dich'),...d.items.slice(0,8).map(x=>el('div',{class:'card news'},el('p',{class:'tag'},String(x.topic||'')),el('b',{},String(x.title||'')),el('p',{class:'s'},String(x.text||'')),safe(x.url)?el('a',{href:x.url,target:'_blank',rel:'noopener noreferrer'},String(x.source||'Quelle')+' ↗'):null)),
+  el('p',{class:'s'},'Recherche-Stand '+String(d.stand||'unbekannt')+(car?.software?' · Dein Auto meldet '+car.software:''))]}
 function taskRow(t){const u=urgency(t,today());return el('div',{class:'card stripe '+(u.days!==null&&u.days<=0?'red':u.critical?'amber':'blue')},el('div',{class:'row'},btn('✓',async ev=>{const b=ev.currentTarget;b.disabled=true;try{S.state=await g.setDone(t.id,true);toast('✓ Erledigt: '+t.titel);render()}catch(e){b.disabled=false;problem(e)}},'check'),el('div',{class:'grow'},el('p',{},t.titel),u.label?el('p',{class:u.days<=0?'s rd':'s am'},u.label):null,sub([t.bereich,t.hinweis,t.id].filter(Boolean).join(' · ')))))}
 const critical=()=>tasks().map(t=>({t,u:urgency(t,today())})).filter(x=>x.u.critical).sort((a,b)=>(a.u.days??99)-(b.u.days??99)).map(x=>x.t);
 /* Aufklappbarer Titel mit Anzahl */
@@ -65,6 +71,7 @@ const VIEWS={
   return [hello,tabs,el('div',{class:'tiles'},tile(n??'–','Termine heute','heute',null,n===null?'':n?'amber':'green'),tile(m??'–',m===0?'Mails · alles erledigt':'Mails, 2 Tage','mehr',null,m===null?'':m?'amber':'green'),
     tile(all??'–',urgent.length?urgent.length+' dringend'+(overdue?' · '+overdue+' fällig':''):'offene Aufgaben','aufgaben',null,all===null?'':urgent.length?'red':all?'amber':'green'),tile(open,open?'offene Aufträge':'Aufträge erledigt','aufgaben',null,S.orders?(open?'amber':'green'):''),
     car?tile((soc??'–')+' %','Tesla · '+String(car.time).slice(0,6),'energie','tesla',soc<20?'red':soc<40?'amber':'green'):null,pv?tile(watt(pv.pv),'PV · '+(isOld(pv.time)?'veraltet':'aktuell'),'energie','house',isOld(pv.time)?'amber':'green'):null),
+   ...newsSection(),
    urgent.length?h2('Kritisch'):null,urgent.length?group('Jetzt anstehend',urgent.length,()=>urgent.map(taskRow),'red'):null,
    el('h2',{'data-day':''},'Heute · '+nice(today())),...dayBlock(today()),h2('Morgen · '+nice(addDays(today(),1))),...dayBlock(addDays(today(),1)),...errorCards()]},
  energie(){return energyView({el,card,sub,h2,link,btn,S,render,enter})},

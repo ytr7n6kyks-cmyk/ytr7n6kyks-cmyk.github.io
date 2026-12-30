@@ -108,3 +108,4 @@ input[type=range]{padding:0;background:none;border:0;accent-color:var(--bl);heig
 
 .art.scene img{display:block;width:calc(100% + 24px);margin:2px -12px;animation:arrive .7s ease both}
 .title{display:block;width:calc(100% + 24px);margin:-6px -12px 2px;animation:arrive .7s ease both}
+.news .tag{color:var(--bl);font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 2px}.news b{display:block}.news a{display:inline-block;color:var(--bl);font-size:13px;padding:6px 0 0;text-decoration:none}
