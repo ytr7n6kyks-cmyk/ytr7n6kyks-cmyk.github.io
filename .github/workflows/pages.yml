@@ -29,6 +29,7 @@ jobs:
           cp .well-known/appspecific/com.tesla.3p.public-key.pem site/.well-known/appspecific/
           echo "JARVIS Mobility Bridge" > site/index.html
           cp -R foodvault site/foodvault
+          cp -R jarvis site/jarvis
 
       - uses: actions/upload-pages-artifact@v5
         with:
