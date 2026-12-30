@@ -1,7 +1,7 @@
 // Seite „Energie“: Haus, Wallbox, Tesla und Strom. Liest nur; geschaltet wird ausschließlich auf den eigenen Freigabeseiten.
-import * as g from './google.js?v=1.8';
-import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=1.8';
-import {flow,tyres,scene} from './graphics.js?v=1.8';
+import * as g from './google.js?v=1.9';
+import {berlin,addDays,num,watt,ageMinutes,tariffNow} from './logic.js?v=1.9';
+import {flow,tyres,scene} from './graphics.js?v=1.9';
 const today=()=>berlin().slice(0,10);
 export const isOld=t=>{const a=ageMinutes(t);return a===null||a>30};
 
@@ -21,7 +21,7 @@ export async function loadEnergy(c,out){
   job('km',()=>last(c.tesla,'Kilometerhistorie!A2:E5000'));
  }
  out.photos||={};
- for(const key of ['angesteckt','frei'])if(!out.photos[key])jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_Tesla_'+key+'.webp');if(f)out.photos[key]=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
+ for(const [key,file] of [['angesteckt','Tesla_angesteckt'],['frei','Tesla_frei'],['haus','Titel_haus'],['strom','Titel_strom']])if(!out.photos[key])jobs.push((async()=>{try{const f=await g.ownFileByName('JARVIS_'+file+'.webp');if(f)out.photos[key]=URL.createObjectURL(await g.readBlob(f.id))}catch(x){if(x.code==='login')throw x}})());
  await Promise.all(jobs);
 }
 
@@ -47,10 +47,11 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
  // Jede Seite zeigt, was ihre eigene Quelle meldet: Wallbox-Seite die Wallbox, Tesla-Seite das Fahrzeug (letzter Stand).
  const boxState=()=>{const s=String(E.pv?.status||'').toLowerCase(),charging=(E.pv?.wallbox||0)>5;
   return {charging,plugged:charging||(/lädt|angeschlossen|verbunden|charging|preparing|suspended|finishing/.test(s)&&!/nicht|disconnected/.test(s))}};
+ const title=(key,alt)=>E.photos?.[key]?el('img',{class:'title',src:E.photos[key],alt}):null;
  function house(){
   const p=E.pv,period=S.period,key=period==='day'?today():period==='month'?today().slice(0,7):today().slice(0,4),r=(E.balance||[]).find(x=>x[0]===key);
   const days=(E.days||[]).slice(-7);
-  return [traffic([['PV, Speicher und Netz',p?.time,'pv']]),h2('Energiefluss'),card(p?el('div',{},flow(p,watt),stamp(p.time)):sub('Noch keine Werte.')),
+  return [title('haus','Haus mit PV-Anlage, Speicher, Wallbox und Fahrzeug'),traffic([['PV, Speicher und Netz',p?.time,'pv']]),h2('Energiefluss'),card(p?el('div',{},flow(p,watt),stamp(p.time)):sub('Noch keine Werte.')),
    h2('Verbrauch'),seg('period',[['day','Heute'],['month','Monat'],['year','Jahr']]),
    card(r?el('div',{},facts(fact('Hausverbrauch',kwh(r[6])),fact('PV-Ertrag',kwh(r[1]),'gr'),fact('Netzbezug',kwh(r[2]),'am'),fact('Einspeisung',kwh(r[3])),fact('Speicher geladen',kwh(r[4])),fact('Speicher entladen',kwh(r[5]))),sub([r[15],r[14]?r[7]+' von '+r[14]+' Tagen':''].filter(Boolean).join(' · '))):sub('Für diesen Zeitraum liegt nichts vor.')),
    days.length?h2('Hausverbrauch, letzte '+days.length+' Tage'):null,days.length?card(bars(days.map(d=>({v:num(d[7]),l:d[0].slice(8)+'.'+d[0].slice(5,7)+'.'})),'kWh')):null];
@@ -92,7 +93,7 @@ export function energyView({el,card,sub,h2,link,btn,S,render,enter}){
   const i=S.media==='water'?12:11,unit=S.media==='water'?'m³':'kWh',values=ove.filter(x=>num(x[i])!==null),last=values.at(-1);
   const range=values.length?MON[+values[0][0].slice(5)-1]+'–'+MON[+last[0].slice(5)-1]:'';
   const mname=MONTH_LONG[+today().slice(5,7)-1];
-  return [h2('Strompreis'),cur?el('div',{class:'two'},rate('ht','HOCHTARIF',1,3,4),rate('nt','NIEDERTARIF',2,4,3)):card(sub('Noch keine Tarife.')),cur?profile():null,
+  return [title('strom','PV-Module auf dem Dach am Abend'),h2('Strompreis'),cur?el('div',{class:'two'},rate('ht','HOCHTARIF',1,3,4),rate('nt','NIEDERTARIF',2,4,3)):card(sub('Noch keine Tarife.')),cur?profile():null,
    h2('Verbrauch und Kosten'),seg('costs',[['month',mname],['ove','OVE-Monate']]),
    ...(S.costs==='month'?split(num(month?.[22]),num(month?.[23]),'GESCHÄTZTE KOSTEN '+mname.toUpperCase(),'AlphaESS · '+(month?.[24]||0)+' Tage · geschätzt'):split(num(year?.[8]),num(year?.[9]),'KOSTEN, MIT AKTUELLEM TARIF GERECHNET','OVE-Monatsberichte · '+(year?.[13]||''))),
    cur?h2('Einsparpotenzial'):null,cur?saving():null,

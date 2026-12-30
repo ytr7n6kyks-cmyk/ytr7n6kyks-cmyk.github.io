@@ -107,3 +107,4 @@ input[type=range]{padding:0;background:none;border:0;accent-color:var(--bl);heig
 .hero{margin:0 0 10px}.headline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.hero .big{margin:0}.hero .meter{margin-top:6px}
 
 .art.scene img{display:block;width:calc(100% + 24px);margin:2px -12px;animation:arrive .7s ease both}
+.title{display:block;width:calc(100% + 24px);margin:-6px -12px 2px;animation:arrive .7s ease both}
