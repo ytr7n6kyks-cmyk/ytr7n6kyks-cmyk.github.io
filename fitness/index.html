@@ -15,7 +15,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png" type="image/png">
-<link rel="stylesheet" href="./style.css?v=1.0.1">
+<link rel="stylesheet" href="./style.css?v=1.1">
 </head>
 <body>
 <header class="top"><div><svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><circle class="a" cx="32" cy="32" r="29"/><polygon class="b" points="32,14 47.6,23 47.6,41 32,50 16.4,41 16.4,23"/><path class="c" d="M34.500 20 24 34h7l-1.500 10L40 30h-7z"/></svg>
@@ -36,14 +36,15 @@
 <div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
 <dialog id="dBody"><form id="fBody"><h2>Messung eintragen</h2>
 <label>Datum<input type="date" id="bDate" required></label><label>Uhrzeit<input type="time" id="bTime"></label>
-<label>Gewicht in kg<input id="bKg" inputmode="decimal" placeholder="z. B. 83,6"></label>
+<label>Gewicht in kg (optional)<input id="bKg" inputmode="decimal" placeholder="z. B. 83,6"></label>
 <label>Körperfett in % (optional)<input id="bFat" inputmode="decimal" placeholder="z. B. 12,4"></label>
+<label>Bauchumfang in cm (optional)<input id="bWaist" inputmode="decimal" placeholder="auf Nabelhöhe"></label>
 <label>Körperfett ist<select id="bKind"><option>Messung</option><option>Schätzung</option></select></label>
 <label>Methode (optional)<input id="bHow" maxlength="60" placeholder="z. B. Tanita MC-780"></label>
 <div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
 <dialog id="dPhase"><form id="fPhase"><h2>Urlaub: Erhaltungsphase</h2><span class="sub">Überschreibt in diesem Zeitraum den Jahresplan. Danach gilt er automatisch wieder.</span>
 <label>Erster Tag<input type="date" id="pFrom" required></label><label>Letzter Tag<input type="date" id="pTo" required></label>
 <div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
-<script type="module" src="./app.js?v=1.0.1"></script>
+<script type="module" src="./app.js?v=1.1"></script>
 </body>
 </html>

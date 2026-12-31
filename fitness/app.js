@@ -1,6 +1,6 @@
 // Fitness-Cockpit als eigenständige Web-App. Alle Werte stehen in der privaten Google-Tabelle, im Code stehen keine.
-import * as g from './google.js?v=1.0.1';
-const VERSION='1.0.1',DAY=864e5,CACHE='fitness-daten';
+import * as g from './google.js?v=1.1';
+const VERSION='1.1',DAY=864e5,CACHE='fitness-daten';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>{s=String(s??'').trim();if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const de=(n,d=0)=>n==null?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
@@ -16,10 +16,10 @@ const HUE=n=>/^Ruhe/.test(n)?'#7F9AA9':'#5FDDF7',OPEN='#F58A94',hue=(d,u)=>u.don
 const I={squat:'M2 7h20M4.5 4v6M19.5 4v6M13.4 3.400a1.400 1.400 0 1 1-2.800 0 1.400 1.400 0 0 1 2.800 0zM12 8v5.500l-4.500 2.500 1 5.500M12 13.500l4.500 2.500-1 5.500',bar:'M7 12h10M4 9v6M7 6v12M17 6v12M20 9v6',heart:'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11zM6 11.5h3l1.5-2.5 2.5 5 1.5-2.500H18',bolt:'M13 2 5 13.500h6L10 22l9-12h-6.500z',moon:'M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500z',home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',food:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',body:'M4 4h16v16H4zM8 9.500a5.500 5.500 0 0 1 8 0L14 12h-4z',stat:'M5 20v-7M12 20V5M19 20v-11',gear:'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',sync:'M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15M20 20v-5h-5',l:'M15 5l-7 7 7 7',r:'M9 5l7 7-7 7',ok:'M5 12.500l4.500 4.500L19 7.500'};
 const ic=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 const TABS=[['uebersicht','home','Übersicht'],['training','bar','Training'],['ernaehrung','food','Ernährung'],['koerper','body','Körper'],['statistik','stat','Statistik']];
-let db=null,at=0,stand='',err='',again=false,update=null,tab='uebersicht',wk=0,day=0,metric='kg',span=30,sspan=30,busy=false;
+let db=null,at=0,stand='',err='',again=false,update=null,tab='uebersicht',wk=0,day=0,metric='kg',span=30,sspan=30,busy=false,fview='tag',per='woche',off=0,mper='alle',moff=0,query='',more=40;
 
 // Daten
-const RANGES={tage:'Tage!A2:S',mahl:'Mahlzeiten!A2:N',ziele:'Ziele!A2:I',phasen:'Phasen!A2:G',koerper:'Körper!A2:I',training:'Training!A2:I',start:'Startstand!A2:D'};
+const RANGES={tage:'Tage!A2:S',mahl:'Mahlzeiten!A2:N',ziele:'Ziele!A2:I',phasen:'Phasen!A2:G',koerper:'Körper!A2:J',training:'Training!A2:I',start:'Startstand!A2:D'};
 const DATES={tage:[0],mahl:[1],ziele:[2],phasen:[2,3],koerper:[0],training:[1],start:[2]}; // Spalten mit Datum: auch als Tabellen-Zahl lesbar
 const dates=(k,rows)=>rows.map(r=>r.map((v,i)=>DATES[k]?.includes(i)&&/^\d{5}(\.\d+)?$/.test(v)?iso(Math.floor(v)-25569):v));
 const clock=t=>{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'short'}).format(new Date(t));return p.slice(0,10)===today()?p.slice(11):short(D(p))+', '+p.slice(11)};
@@ -56,7 +56,7 @@ function food(d){const r=tag(d),ph=phaseAt(d),u=unit(d);
   const goal=r?.[4]?r.slice(4,9).map(num):g?g.slice(3,8).map(num):null;
   const eaten=m.length?[6,7,8,9,10].map(i=>m.reduce((s,x)=>s+(num(x[i])||0),0)):r?.[9]?r.slice(9,14).map(num):null;
   return{r,m,goal,eaten,least:m.some(x=>x[11]==='ja'||!x[10])||r?.[14]==='ja',type:r?.[1]||u.type,state:r?.[3]}}
-const bodies=()=>db.koerper.map(r=>({d:D(r[0]),time:r[1],kg:num(r[2]),fat:num(r[3]),est:r[5]!=='Messung',how:r[6]})).filter(b=>b.kg||b.fat);
+const bodies=()=>db.koerper.map(r=>({d:D(r[0]),time:r[1],kg:num(r[2]),fat:num(r[3]),est:r[5]!=='Messung',how:r[6],waist:num(r[9])})).filter(b=>b.kg||b.fat||b.waist);
 const dated=()=>bodies().filter(b=>b.d).sort((a,b)=>a.d-b.d||String(a.time).localeCompare(b.time));
 function latest(){const s=dated(),ref=bodies().find(b=>!b.d);return{kg:s.filter(b=>b.kg).at(-1)||ref,fat:s.filter(b=>b.fat).at(-1)||ref}}
 
@@ -82,6 +82,47 @@ function total(t){const cat=n=>/^Unter/.test(n)?'Unterkörper':/^Ober/.test(n)?'
   for(const d of new Set(db.training.map(r=>D(r[1])).filter(d=>d<=t))){const u=unit(d);if(u.done){const c=o[cat(u.name)];d<=c.cut?c.old++:c.neu++}}
   const v=Object.fromEntries(Object.entries(o).map(([n,c])=>[n,Math.max(c.base,c.old)+c.neu]));
   return{v,all:Object.values(v).reduce((a,b)=>a+b,0),base:Object.values(o).reduce((a,c)=>a+c.base,0),cut:Math.max(...Object.values(o).map(c=>c.cut))}}
+
+// Bilanz: gegessen minus Tagesziel. Der laufende Tag zählt erst, wenn er abgeschlossen ist. Tage ohne bestätigtes Ziel zählen nicht.
+const LEVEL={hi:['#F58A94','drüber'],ok:['#5CF0AA','im Ziel'],lo:['#5FDDF7','drunter']},level=(diff,goal)=>Math.abs(diff)<=.05*goal?'ok':diff>0?'hi':'lo';
+const ms=(y,m)=>Date.UTC(y,m,1)/DAY,ym=d=>{const x=new Date(d*DAY);return[x.getUTCFullYear(),x.getUTCMonth()]};
+function period(k,o,t){const[y,m]=ym(t);if(k==='woche'){const a=monday(t)+7*o;return{a,z:a+6,name:'Woche '+week(a),sub:short(a)+' bis '+short(a+6)+' '+ym(a+6)[0]}}
+  if(k==='monat'){const a=ms(y,m+o);return{a,z:ms(y,m+o+1)-1,name:say(a,{month:'long',year:'numeric'}),sub:''}}
+  if(k==='jahr')return{a:ms(y+o,0),z:ms(y+o+1,0)-1,name:String(y+o),sub:''};return{a:-1e6,z:t,name:'Alle Mahlzeiten',sub:''}}
+const firstDay=()=>Math.min(...db.tage.map(r=>D(r[0])),...db.mahl.map(r=>D(r[1])).filter(Boolean));
+function balance(a,z,t){const o={list:[],open:0,nogoal:0,diff:0,eat:0,goal:0,hi:0,ok:0,lo:0,mac:[0,0,0,0,0]};
+  for(let d=Math.max(a,firstDay());d<=Math.min(z,t);d++){const f=food(d),goal=f.r&&!f.r[4]?null:f.goal?.[0];if(!f.eaten)continue;if(d===t&&f.state!=='abgeschlossen'){o.open=d;continue}if(!goal){o.nogoal++;o.list.push({d,e:f.eaten[0]});continue}
+    const diff=f.eaten[0]-goal,l=level(diff,goal);o.list.push({d,e:f.eaten[0],g:goal,diff,l});o[l]++;o.diff+=diff;o.eat+=f.eaten[0];o.goal+=goal;f.eaten.forEach((v,i)=>o.mac[i]+=v)}
+  o.n=o.hi+o.ok+o.lo;return o}
+const pager=(p,o,first)=>`<div class="row"><button class="ic" data-off="-1" aria-label="Zurück"${p.a<=first?' disabled':''}>${ic('l')}</button><div style="text-align:center"><b>${p.name}</b>${p.sub?`<br><small>${p.sub}</small>`:''}</div><button class="ic" data-off="1" aria-label="Weiter"${o>=0?' disabled':''}>${ic('r')}</button></div>`;
+const PER=[['woche','Woche'],['monat','Monat'],['jahr','Jahr']];
+function diverge(cols){const H=150,up=Math.max(150,...cols.map(c=>c.v||0)),dn=Math.max(150,...cols.map(c=>-(c.v||0))),k=H/(up+dn),base=up*k,gap=cols.length>14?2:5,txt=cols.length<8;
+  return`<div class="div" style="gap:${gap}px;--base:${base+18}px">${cols.map(c=>{const h=Math.max(3,Math.abs(c.v||0)*k),pos=c.v>=0;return`<button ${c.go||'disabled'} aria-label="${c.say}"><span style="height:${H+42}px">${c.v==null?(c.mark?`<em style="top:${base+22}px">${c.mark}</em>`:''):`<i style="top:${pos?base+18-h:base+18}px;height:${h}px;background:${LEVEL[c.l][0]}"></i>${txt?`<em style="top:${pos?base-h:base+20+h}px">${sign(c.v,0,'')}</em>`:''}`}</span><small>${c.label}</small></button>`}).join('')}</div>`}
+function bilanz(t){const p=period(per,off,t),b=balance(p.a,p.z,t),first=firstDay(),by=Object.fromEntries(b.list.map(x=>[x.d,x]));let cols=[],rows='';
+  const row=(go,name,sub,x)=>`<button class="day" ${go}><span class="grow"><b>${name}</b><br><small>${sub}</small></span><span style="text-align:right">${x.l?`<b style="color:${LEVEL[x.l][0]}">${sign(x.diff,0,'kcal')}</b><br><small>${x.note||LEVEL[x.l][1]}</small>`:`<small>${x.note}</small>`}</span></button>`;
+  const words=x=>!x?'keine Daten':x.l?`${sign(x.diff,0,'kcal')}, ${LEVEL[x.l][1]}`:'kein bestätigtes Ziel';
+  if(per!=='jahr'){for(let d=p.a;d<=p.z;d++){const x=by[d],n=new Date(d*DAY).getUTCDate();cols.push({v:x?.l?x.diff:null,l:x?.l,label:per==='woche'?say(d,{weekday:'short'}).replace('.',''):n%7===1?n+'.':'',mark:per==='woche'&&d===b.open?'offen':'',say:say(d)+': '+words(x),go:x||d===b.open?`data-goto="${d}"`:''})}}
+  if(per==='woche')for(let d=Math.min(p.z,t);d>=p.a;d--){const x=by[d],u=unit(d);if(x||d===b.open)rows+=row(`data-goto="${d}"`,say(d,{weekday:'long',day:'numeric',month:'numeric'}),(x?de(x.e)+(x.g?' von '+de(x.g):' kcal'):'läuft noch')+' · '+esc(u.name)+(u.done?' ✓':''),x?x.l?x:{note:'Ziel nicht bestätigt'}:{note:'offen'})}
+  const parts=[];if(per==='monat')for(let a=monday(p.a);a<=p.z;a+=7)parts.push({a:Math.max(a,p.a),z:Math.min(a+6,p.z),name:'Woche '+week(a),go:`data-zoom="woche" data-o="${(a-monday(t))/7}"`});
+  if(per==='jahr'){const y=ym(p.a)[0],[ty,tm]=ym(t);for(let m=0;m<12;m++)parts.push({a:ms(y,m),z:ms(y,m+1)-1,name:say(ms(y,m),{month:'long'}),go:`data-zoom="monat" data-o="${(y-ty)*12+m-tm}"`})}
+  for(const q of parts){const x=balance(q.a,q.z,t),avg=x.n?x.diff/x.n:null,l=x.n?level(x.diff,x.goal):null;
+    if(per==='jahr')cols.push({v:avg,l,label:q.name.slice(0,1),say:q.name+': '+(x.n?'im Schnitt '+sign(avg,0,'kcal')+' pro Tag':'keine Daten'),go:x.n?q.go:''});
+    if(x.n)rows=row(q.go,q.name,`${per==='monat'?(q.a===q.z?'':say(q.a,{day:'numeric'}).replace('.','')+'. bis ')+short(q.z)+' · ':''}${x.n} ${x.n===1?'Tag':'Tage'}`,{diff:x.diff,l,note:sign(avg,0,'kcal')+' pro Tag'})+rows}
+  const total=b.n?level(b.diff,b.goal):null;
+  return card(seg('per',PER,per)+pager(p,off,first)+(b.n?`<div style="text-align:center"><div style="font-size:40px;line-height:1.1;font-weight:700;color:${LEVEL[total][0]}">${sign(b.diff,0,'kcal')}</div><span class="sub">${de(b.eat)} gegessen, ${de(b.goal)} geplant<br>aus ${b.n} ${b.n===1?'abgeschlossenem Tag':'abgeschlossenen Tagen'}</span></div>${diverge(cols)}<small>${per==='jahr'?'Balken: mittlere Abweichung pro Tag im Monat.':'Balken: Abweichung vom Tagesziel.'} Die Linie ist dein Ziel. Tippe auf einen Balken für Details.</small><div class="two three">${['hi','ok','lo'].map(k=>`<div><div class="big" style="color:${LEVEL[k][0]}">${b[k]}</div><small>${b[k]===1?'Tag':'Tage'} ${LEVEL[k][1]}</small></div>`).join('')}</div>`:'<span class="sub">In diesem Zeitraum gibt es noch keine abgeschlossenen Tage mit bestätigtem Ziel.</span>')+(b.nogoal?`<small>${b.nogoal} ${b.nogoal===1?'Tag':'Tage'} ohne bestätigten Tagestyp ${b.nogoal===1?'zählt':'zählen'} nicht mit.</small>`:''))+
+   (rows?card(head(per==='woche'?'Tage':per==='monat'?'Wochen':'Monate')+rows):'')+
+   (b.n?card(head('Schnitt pro Tag')+`<div class="two">${N.slice(0,4).map(([n,,u],i)=>kpi(de(b.mac[i]/b.n)+' '+u,n)).join('')}</div>`):'')+
+   '<small>„Im Ziel“ heißt höchstens 5 % neben dem Tagesziel. Verglichen wird mit deinem Kalorienziel, nicht mit dem Verbrauch.</small>'}
+const mealItem=x=>`<details class="meal"><summary><b>${esc(x[3])}</b><b style="white-space:nowrap">${de(num(x[6]))} kcal</b><small>${esc(x[2])} · P ${de(num(x[7]),1)} · KH ${de(num(x[8]),1)} · F ${de(num(x[9]),1)} g</small></summary><div class="sub">${x[4]?esc(x[4])+'<br>':''}${num(x[5])?de(num(x[5]))+' g gesamt · ':''}Ballaststoffe ${x[10]?de(num(x[10]),1)+' g':'unbekannt'}</div></details>`;
+function mealList(t){const p=period(mper,moff,t),w=query.toLowerCase().split(/\s+/).filter(Boolean),key=x=>D(x[1])*1e4+Number(String(x[2]).replace(':',''));
+  const all=db.mahl.filter(x=>x[13]!=='gelöscht'&&D(x[1])>=p.a&&D(x[1])<=p.z&&w.every(q=>(x[3]+' '+x[4]).toLowerCase().includes(q))).sort((a,b)=>key(b)-key(a));
+  if(!all.length)return card(`<b>${w.length?'Nichts gefunden':'Keine einzelnen Mahlzeiten'}</b><span class="sub">${w.length?'Gesucht wird in Namen und Zutaten im gewählten Zeitraum.':'Für diesen Zeitraum gibt es höchstens Tagessummen. Die siehst du unter „Bilanz“.'}</span>`);
+  const sum=all.reduce((s,x)=>s+(num(x[6])||0),0),c={};all.forEach(x=>c[x[3]]=(c[x[3]]||0)+1);const top=Object.entries(c).filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const days=[];for(const x of all.slice(0,more)){if(days.at(-1)?.d!==D(x[1]))days.push({d:D(x[1]),m:[]});days.at(-1).m.push(x)}
+  return card(`<div class="two">${kpi(de(all.length),all.length===1?'Mahlzeit':'Mahlzeiten')}${kpi(de(sum/all.length)+' kcal','Schnitt pro Mahlzeit')}</div>`+(top.length&&!w.length?`<div><small>Am häufigsten</small>${top.map(([n,k])=>`<button class="day" data-find="${esc(n)}" style="width:100%"><span class="grow">${esc(n)}</span><b>${k}×</b></button>`).join('')}</div>`:''))+
+   days.map(q=>card(`<button class="day" data-goto="${q.d}" aria-label="${say(q.d)} öffnen"><h2 class="grow">${say(q.d,{weekday:'long',day:'numeric',month:'long',...(ym(q.d)[0]!==ym(t)[0]&&{year:'numeric'})})}</h2><small>${w.length?'':de(food(q.d).eaten?.[0])+' kcal'}</small></button>`+q.m.map(mealItem).join(''))).join('')+(all.length>more?`<button data-more>Weitere ${Math.min(40,all.length-more)} anzeigen</button>`:'')}
+function archiv(t){const p=period(mper,moff,t),since=Math.min(...db.mahl.map(r=>D(r[1])).filter(Boolean));
+  return card(`<input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Mahlzeit oder Zutat suchen" aria-label="Mahlzeit oder Zutat suchen" value="${esc(query)}">`+seg('mper',[...PER,['alle','Alle']],mper)+(mper==='alle'?'':pager(p,moff,firstDay())))+`<div id="meals" style="display:grid;gap:14px">${mealList(t)}</div>`+(isFinite(since)?`<small>Einzelne Mahlzeiten gibt es seit ${say(since,{day:'numeric',month:'long',year:'numeric'})}, davor nur Tagessummen.</small>`:'')}
 
 // Tage umplanen: ein Eintrag „eingeplant“ gilt vor dem Wochenplan, auch im Widget
 const moved=d=>unit(d).name!==P[wd(d)][0];
@@ -110,19 +151,20 @@ training(t){const a=monday(t)+wk*7,[n,all]=count(a),so=a+6,z=unit(so);
    card(`<div class="row">${kpi(`${n} von ${all}`,'Einheiten bestätigt')}<div class="row"><button class="ic" data-wk="-1" aria-label="Vorherige Woche">${ic('l')}</button><button class="ic" data-wk="1" aria-label="Nächste Woche">${ic('r')}</button></div></div>`)+card(rows+'<small>Tippe auf einen Tag, um ihn zu ändern.</small>')+
    (z.done?'':card(head(say(so),'nur dieser Sonntag')+`<div class="seg"><button data-so="Ruhe" data-d="${so}" aria-pressed="${z.type==='Ruhe'}">Ruhetag</button><button data-so="Kardio" data-d="${so}" aria-pressed="${z.name==='Zone 2'}">Zone 2</button></div>`))+
    `<button data-open="dTrain">Training nachtragen</button>`}},
-ernaehrung(t){const d=t+day,f=food(d);
-  return{title:'Ernährung',kicker:[phaseAt(d)?.[1],{Kraft:'Krafttag',Kardio:'Kardiotag',Ruhe:'Ruhetag'}[f.type],status(f)].filter(Boolean).join(' · '),html:
-   card(`<div class="row"><button class="ic" data-day="-1" aria-label="Vorheriger Tag">${ic('l')}</button><b>${say(d)}</b><button class="ic" data-day="1" aria-label="Nächster Tag"${day>=0?' disabled':''}>${ic('r')}</button></div><div style="display:grid;justify-items:center">${rings(f,216)}</div>`)+
+ernaehrung(t){const views=seg('fv',[['tag','Tag'],['bilanz','Bilanz'],['mahl','Mahlzeiten']],fview);if(fview==='bilanz')return{title:'Ernährung',kicker:'Kalorienbilanz',html:views+bilanz(t)};if(fview==='mahl')return{title:'Ernährung',kicker:'Alle erfassten Mahlzeiten',html:views+archiv(t)};
+  const d=t+day,f=food(d);
+  return{title:'Ernährung',kicker:[phaseAt(d)?.[1],{Kraft:'Krafttag',Kardio:'Kardiotag',Ruhe:'Ruhetag'}[f.type],status(f)].filter(Boolean).join(' · '),html:views+
+   card(`<div class="row"><button class="ic" data-day="-1" aria-label="Vorheriger Tag">${ic('l')}</button><b style="text-align:center">${say(d)}</b><button class="ic" data-day="1" aria-label="Nächster Tag"${day>=0?' disabled':''}>${ic('r')}</button></div><div style="display:grid;justify-items:center">${rings(f,216)}</div>`)+
    card(N.map(([n,c,u],i)=>{const e=f.eaten?.[i]||0,g=f.goal?.[i],q=i?2:0,r=g-e;return`<div style="display:grid;gap:7px"><div class="row"><b style="color:${c}">${n}</b><span><b>${val(f,i,q)}</b> <span class="sub">/ ${g?de(g,q):'–'} ${u}</span></span></div><div class="bar" style="background:${c}33"><i style="width:${g?Math.min(100,100*e/g):0}%;background:${c}"></i></div>${g?`<div class="row sub"><span>${de(100*e/g,1)} %</span><span>${i===4&&r<=0?'Mindestziel erreicht':r>=0?'noch '+de(r,q)+' '+u:de(-r,q)+' '+u+' über Ziel'}</span></div>`:''}</div>`}).join(''))+
-   card(head('Mahlzeiten',f.m.length?f.m.length+' erfasst':'')+(f.m.length?f.m.map(x=>`<div class="row" style="align-items:flex-start"><div class="grow"><b>${esc(x[3])}</b><br><small>${esc(x[2])} · P ${de(num(x[7]),1)} · KH ${de(num(x[8]),1)} · F ${de(num(x[9]),1)} g</small></div><b style="white-space:nowrap">${de(num(x[6]))} kcal</b></div>`).join(''):`<span class="sub">${f.eaten?'Für diesen Tag liegt nur die Tagessumme vor.':'Sobald ChatGPT eine Mahlzeit einträgt, erscheint sie hier.'}</span>`))}},
-koerper(t){const b=latest(),s=dated(),kg=s.filter(x=>x.kg),last=kg.at(-1),prev=kg.at(-2);
+   card(head('Mahlzeiten',f.m.length?f.m.length+' erfasst':'')+(f.m.length?f.m.map(mealItem).join(''):`<span class="sub">${f.eaten?'Für diesen Tag liegt nur die Tagessumme vor.':'Sobald ChatGPT eine Mahlzeit einträgt, erscheint sie hier.'}</span>`))}},
+koerper(t){const b=latest(),s=dated(),kg=s.filter(x=>x.kg),last=kg.at(-1),prev=kg.at(-2),wa=s.filter(x=>x.waist),wl=wa.at(-1),wp=wa.at(-2);
   const avg=(a,z)=>{const v=kg.filter(x=>x.d>=a&&x.d<=z);return v.length?v.reduce((q,x)=>q+x.kg,0)/v.length:null},near=n=>last&&kg.filter(x=>x.d<=last.d-n).at(-1);
   const w=b.kg?.kg,f=b.fat?.fat,lean=w&&f?w*(1-f/100):null,H=height(),ffmi=lean&&H?lean/H**2:null,mixed=b.kg&&b.fat&&b.kg.d!==b.fat.d;
-  const pts=s.map(x=>({d:x.d,v:metric==='kg'?x.kg:metric==='fat'?x.fat:x.kg&&x.fat?(metric==='lean'?x.kg*(1-x.fat/100):metric==='fm'?x.kg*x.fat/100:H&&x.kg*(1-x.fat/100)/H**2):null})).filter(p=>p.v&&(span==0||p.d>=t-span));
-  const unitOf={kg:'kg',fat:'%',lean:'kg',fm:'kg',ffmi:''}[metric];
-  return{title:'Körper',kicker:last?'Letzte Messung '+say(last.d,{day:'numeric',month:'long',year:'numeric'})+(last.time?', '+esc(last.time):''):'Referenzwerte ohne Messdatum',html:
-   card(`<div class="two">${kpi(de(w,1)+' kg','Gewicht')}${kpi((b.fat?.est?'ca. ':'')+de(f,1)+' %','Körperfett'+(b.fat?.est?', geschätzt':', gemessen'))}</div><button class="pri" data-open="dBody">Messung eintragen</button>`)+
-   card(head('Verlauf')+seg('metric',[['kg','Gewicht'],['fat','KFA'],['lean','FFM'],['fm','Fett'],['ffmi','FFMI']],metric)+seg('span',[[7,'7 T'],[30,'30 T'],[90,'90 T'],[182,'6 M'],[365,'1 J'],[0,'Alle']],span)+line(pts,unitOf,t))+
+  const pts=s.map(x=>({d:x.d,v:metric==='kg'?x.kg:metric==='fat'?x.fat:metric==='waist'?x.waist:x.kg&&x.fat?(metric==='lean'?x.kg*(1-x.fat/100):metric==='fm'?x.kg*x.fat/100:H&&x.kg*(1-x.fat/100)/H**2):null})).filter(p=>p.v&&(span==0||p.d>=t-span));
+  const unitOf={kg:'kg',fat:'%',waist:'cm',lean:'kg',fm:'kg',ffmi:''}[metric];
+  return{title:'Körper',kicker:s.length?'Letzte Messung '+say(s.at(-1).d,{day:'numeric',month:'long',year:'numeric'})+(s.at(-1).time?', '+esc(s.at(-1).time):''):'Referenzwerte ohne Messdatum',html:
+   card(`<div class="two">${kpi(de(w,1)+' kg','Gewicht')}${kpi((b.fat?.est?'ca. ':'')+de(f,1)+' %','Körperfett'+(b.fat?.est?', geschätzt':', gemessen'))}${kpi(wl?de(wl.waist,1)+' cm':'–',wl?'Bauch, '+short(wl.d):'Bauchumfang, noch nicht gemessen')}${wp?kpi(sign(wl.waist-wp.waist,1,'cm'),'Bauch seit '+short(wp.d)):''}</div><button class="pri" data-open="dBody">Messung eintragen</button>`)+
+   card(head('Verlauf')+seg('metric',[['kg','Gewicht'],['fat','KFA'],['waist','Bauch'],['lean','FFM'],['fm','Fett'],['ffmi','FFMI']],metric)+seg('span',[[7,'7 T'],[30,'30 T'],[90,'90 T'],[182,'6 M'],[365,'1 J'],[0,'Alle']],span)+line(pts,unitOf,t))+
    (last?card(head('Veränderung')+`<div class="two">${kpi(prev?sign(last.kg-prev.kg,1,'kg'):'–','zur vorherigen')}${kpi(de(avg(last.d-6,last.d),2)+' kg','7-Tage-Schnitt')}${kpi(near(7)?sign(last.kg-near(7).kg,1,'kg'):'–','in 7 Tagen')}${kpi(near(30)?sign(last.kg-near(30).kg,1,'kg'):'–','in 30 Tagen')}</div>`):'')+
    card(head('Berechnet',mixed?'verschiedene Messtage':'')+`<div class="two">${kpi(de(lean,2)+' kg','Fettfreie Masse')}${kpi(w&&f?de(w*f/100,2)+' kg':'–','Fettmasse')}${kpi(de(ffmi,2),'FFMI')}${kpi(ffmi?de(ffmi+6.1*(1.8-H),2):'–','FFMI, größennormiert')}</div><span class="sub">Fettfreie Masse enthält auch Wasser und Glykogen. Sie ist nicht gleich Muskelmasse.</span>`)}},
 statistik(t){const first=Math.min(...db.training.map(r=>D(r[1])).filter(Boolean)),from=sspan?t-sspan+1:Math.min(first||t,...db.tage.map(r=>D(r[0])).filter(Boolean));
@@ -157,8 +199,8 @@ const connect=()=>card(`<h2>Mit Google verbinden</h2><span class="sub">Google fr
 function render(){
   $('tabs').innerHTML=TABS.map(([k,i,l])=>`<button data-tab="${k}"${tab===k?' aria-current="page"':''}>${ic(i)}${l}</button>`).join('');light();
   if(!db){$('title').textContent='Willkommen';$('kicker').textContent='Fitness-Cockpit';$('view').innerHTML=(err?`<div class="note">${esc(err)}</div>`:'')+(g.hasToken()?busy?card('<h2>Daten werden geladen</h2><span class="sub">Einen Moment …</span>'):card('<h2>Keine Daten</h2><button class="pri" data-retry>Erneut versuchen</button>'):connect());return}
-  const t=D(today()),v=V[tab](t);$('title').textContent=v.title;$('kicker').textContent=v.kicker;stand=clock(at);
-  $('view').innerHTML=(g.hasToken()?'':`<div class="note"><div class="row"><span>${err?esc(err)+' ':''}Die Anmeldung ist abgelaufen. Du siehst den Stand von ${stand}.</span><button class="pri" data-login>Anmelden</button></div></div>`)+(err&&g.hasToken()?`<div class="note">${esc(err)} Du siehst den Stand von ${stand}.</div>`:'')+v.html+`<small style="text-align:center">Stand ${stand}</small>`;
+  const had=document.activeElement?.id==='q'?document.activeElement.selectionStart:null,t=D(today()),v=V[tab](t);$('title').textContent=v.title;$('kicker').textContent=v.kicker;stand=clock(at);
+  $('view').innerHTML=(g.hasToken()?'':`<div class="note"><div class="row"><span>${err?esc(err)+' ':''}Die Anmeldung ist abgelaufen. Du siehst den Stand von ${stand}.</span><button class="pri" data-login>Anmelden</button></div></div>`)+(err&&g.hasToken()?`<div class="note">${esc(err)} Du siehst den Stand von ${stand}.</div>`:'')+v.html+`<small style="text-align:center">Stand ${stand}</small>`;if(had!=null&&$('q')){$('q').focus();$('q').setSelectionRange(had,had)}
 }
 /* Ampel: grün = abgeglichen, gelb = lädt, älter oder neue Version, rot = getrennt */
 function lamp(){
@@ -173,7 +215,7 @@ async function newVersion(){try{const v=(await(await fetch('./version.json?t='+D
 async function offerUpdate(){update=await newVersion();$('update').hidden=!update;$('update').textContent='Neue Version '+update+' · jetzt laden';light()}
 function signIn(){if(!navigator.onLine)return toast('Du bist offline. Anmelden geht erst mit Internet.');g.login(g.wasConnected())}
 async function refresh(){if(!g.hasToken())return signIn();await Promise.all([load(),offerUpdate()]);if(!update)toast(err?'Nicht aktualisiert':'Aktuell · Version '+VERSION)}
-let et;const go=k=>{tab=V[k]?k:'uebersicht';wk=0;day=0;render();const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(et);et=setTimeout(()=>v.classList.remove('enter'),700);scrollTo(0,0)};
+let et;const go=k=>{tab=V[k]?k:'uebersicht';wk=0;day=0;fview='tag';off=0;moff=0;query='';more=40;render();const v=$('view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(et);et=setTimeout(()=>v.classList.remove('enter'),700);scrollTo(0,0)};
 const save=(list,ok)=>{const rows=list.map(([d,type,name,state='eingeplant',min='',note=''])=>[iso(d),iso(d),type,name==='Sprinttraining'?'Sprints':name,state,nowParts(),min,note,'App']);return write('append','Training!A1:I1',rows,ok).then(done=>{if(done){db.training.push(...rows);render()}return done})};
 const append=(d,type,name,state,min,note)=>save([[d,type,name,state,min,note]],{absolviert:'Training gespeichert',zurückgenommen:'Bestätigung zurückgenommen',eingeplant:name+' eingeplant'}[state]||'Gespeichert');
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset,t=D(today());
@@ -184,6 +226,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(b.id==='update')location.replace('./?v='+encodeURIComponent(update)+location.hash);
   else if(b.id==='logout'){g.logout();localStorage.removeItem(CACHE);db=null;at=0;err='';location.hash='';render()}
   else if(x.wk){wk+=+x.wk;render()}else if(x.day){day=Math.min(0,day+ +x.day);render()}
+  else if(x.fv){fview=x.fv;render()}else if(x.per){per=x.per;off=0;render()}else if(x.mper){mper=x.mper;moff=0;more=40;render()}
+  else if(x.off){if(fview==='mahl')moff=Math.min(0,moff+ +x.off);else off=Math.min(0,off+ +x.off);more=40;render()}
+  else if(x.goto){day=+x.goto-t;fview='tag';render();scrollTo(0,0)}else if(x.zoom){per=x.zoom;off=+x.o;render();scrollTo(0,0)}
+  else if('more'in x){more+=40;$('meals').innerHTML=mealList(t)}else if(x.find){query=x.find;render();scrollTo(0,0)}
   else if(x.metric){metric=x.metric;render()}else if(x.span){span=+x.span;render()}else if(x.sspan){sspan=+x.sspan;render()}
   else if('close'in x)b.closest('dialog').close();
   else if(x.open){const y=nowParts();if(x.open==='dTrain'){$('tDate').max=iso(t);$('tDate').value=iso(t+Math.min(0,wk*7)-1)}if(x.open==='dBody'){$('bDate').max=iso(t);$('bDate').value=iso(t);$('bTime').value=y.slice(11,16)}$(x.open).showModal()}
@@ -195,9 +241,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(b.id==='backup'){const f=new File([JSON.stringify({schema:1,stand:nowParts(),...db},null,1)],'Fitness-Cockpit-Sicherung-'+today()+'.json',{type:'application/json'});
     if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(q){if(q.name!=='AbortError')toast('Sicherung nicht gespeichert')}}else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}
 });
+document.addEventListener('input',e=>{if(e.target.id==='q'){query=e.target.value;more=40;$('meals').innerHTML=mealList(D(today()))}});
 $('fTrain').onsubmit=async e=>{e.preventDefault();const d=D($('tDate').value),p=P.find(x=>x[0]===$('tName').value);if(!(d<=D(today())))return toast('Das Datum liegt in der Zukunft');if(unit(d).done)return toast('An diesem Tag ist schon ein Training bestätigt');if(await append(d,p[2],p[0],'absolviert',num($('tMin').value)||'',$('tNote').value.replace(/^[=+@-]+/,''))){e.target.reset();$('dTrain').close()}};
-$('fBody').onsubmit=async e=>{e.preventDefault();const kg=num($('bKg').value),fat=num($('bFat').value);if(!kg&&!fat)return toast('Trage Gewicht oder Körperfett ein');if(kg&&(kg<40||kg>200)||fat&&(fat<3||fat>50))return toast('Der Wert sieht nicht richtig aus');if(D($('bDate').value)>D(today()))return toast('Das Datum liegt in der Zukunft');
-  if(await write('append','Körper!A1:I1',[[$('bDate').value,$('bTime').value,kg??'',fat??'',kg?'Messung':'',fat?$('bKind').value:'',$('bHow').value.replace(/^[=+@-]+/,''),'App','']],'Messung gespeichert')){e.target.reset();$('dBody').close()}};
+$('fBody').onsubmit=async e=>{e.preventDefault();const kg=num($('bKg').value),fat=num($('bFat').value),waist=num($('bWaist').value);if(!kg&&!fat&&!waist)return toast('Trage mindestens einen Wert ein');if(waist&&(waist<50||waist>180)||kg&&(kg<40||kg>200)||fat&&(fat<3||fat>50))return toast('Der Wert sieht nicht richtig aus');if(D($('bDate').value)>D(today()))return toast('Das Datum liegt in der Zukunft');
+  if(await write('append','Körper!A1:J1',[[$('bDate').value,$('bTime').value,kg??'',fat??'',kg?'Messung':'',fat?$('bKind').value:'',$('bHow').value.replace(/^[=+@-]+/,''),'App','',waist??'']],'Messung gespeichert')){e.target.reset();$('dBody').close()}};
 $('fPhase').onsubmit=async e=>{e.preventDefault();const a=$('pFrom').value,z=$('pTo').value,i=db.phasen.findIndex(p=>p[0]==='ER-2027-URLAUB');if(D(z)<D(a))return toast('Der letzte Tag liegt vor dem ersten');if(i<0)return;if(await write('update',`Phasen!C${i+2}:F${i+2}`,[[a,z,2,'Zeitraum bestätigt, Ziele offen']],'Urlaub eingetragen'))$('dPhase').close()};
 $('tName').innerHTML=[1,2,3,4,5,6].map(i=>`<option>${P[i][0]}</option>`).join('');$('sync').innerHTML=ic('sync');$('version').textContent='v'+VERSION;$('gear').innerHTML=ic('gear');
 const route=()=>go(location.hash.slice(1)||'uebersicht');addEventListener('hashchange',route);
