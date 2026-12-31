@@ -1,5 +1,5 @@
 // Post: Lieferungen aus den Versandmails ablesen und das Postfach bereinigen. Alles läuft im Browser, nichts geht an Dritte.
-import * as g from './google.js?v=2.6';
+import * as g from './google.js?v=2.7';
 
 const INVOICE=/rechnung|invoice|beleg|quittung|steuer|mahnung|vertrag/i;
 const SHIP='subject:(Versand OR versendet OR versandt OR verschickt OR Sendung OR Paket OR Lieferung OR Zustellung OR zugestellt OR unterwegs OR Bestellung OR shipped OR delivered)';

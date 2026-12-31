@@ -1,8 +1,8 @@
-import * as g from './google.js?v=2.6';
-import {berlin,addDays,watt,dayEntries,parseInvitation,orderStatus,orderField,urgency} from './logic.js?v=2.6';
-import * as post from './post.js?v=2.6';
-import {loadEnergy,energyView,isOld} from './energy.js?v=2.6';
-const VERSION='2.6';
+import * as g from './google.js?v=2.7';
+import {berlin,addDays,watt,dayEntries,parseInvitation,parseNote,orderStatus,orderField,urgency} from './logic.js?v=2.7';
+import * as post from './post.js?v=2.7';
+import {loadEnergy,energyView,isOld} from './energy.js?v=2.7';
+const VERSION='2.7';
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e};
 const card=(...k)=>el('div',{class:'card'},...k),sub=t=>el('p',{class:'s'},t),h2=t=>el('h2',{},t);
@@ -198,18 +198,47 @@ async function refresh(){
 /* Plus-Menü */
 function sheet(title,...body){const d=$('sheet');d.replaceChildren(el('h3',{},title),...body,el('div',{class:'actions'},btn('Schließen',()=>d.close())));if(!d.open)d.showModal()}
 const field=(label,input)=>el('label',{},label,input);
-function menu(){sheet('Neu',el('div',{class:'menu'},btn('📅  Termin anlegen',()=>eventForm()),btn('📷  Einladung abfotografieren',photoForm),btn('✅  Aufgabe verteilen',()=>orderForm())))}
+function menu(){sheet('Neu',el('div',{class:'menu'},btn('💬  Einfach sagen',()=>noteForm(),'primary'),btn('📅  Termin anlegen',()=>eventForm()),btn('📷  Einladung abfotografieren',photoForm),btn('✅  Aufgabe verteilen',()=>orderForm())))}
 function eventForm(pre={},photo){
  const writable=S.all.filter(c=>['owner','writer'].includes(c.accessRole));if(!writable.length){toast('Kalender noch nicht geladen.');return}
- const cal=el('select',{},writable.map(c=>el('option',{value:c.id},c.summaryOverride||c.summary)));const def=writable.find(c=>(c.summaryOverride||c.summary)===S.config?.standardKalender);if(def)cal.value=def.id;
- const title=el('input',{value:pre.title||'',required:''}),date=el('input',{type:'date',value:pre.date||today(),required:''}),all=el('input',{type:'checkbox'}),from=el('input',{type:'time',value:pre.time||'18:00'}),to=el('input',{type:'time'}),place=el('input',{value:pre.place||''});
- const plus2=()=>{const [h,m]=from.value.split(':').map(Number);to.value=String(Math.min(23,h+2)).padStart(2,'0')+':'+(h+2>23?'59':String(m).padStart(2,'0'))};from.onchange=plus2;plus2();
- if(pre.photo&&!pre.time)all.checked=true;const times=el('div',{class:'two'},field('Von',from),field('Bis',to));times.hidden=all.checked;all.onchange=()=>times.hidden=all.checked;
+ const cal=el('select',{},writable.map(c=>el('option',{value:c.id},c.summaryOverride||c.summary)));const def=writable.find(c=>(c.summaryOverride||c.summary)===S.config?.standardKalender);if(def)cal.value=def.id;if(pre.cal)cal.value=pre.cal;
+ const title=el('input',{value:pre.title||'',required:''}),date=el('input',{type:'date',value:pre.date||today(),required:''}),all=el('input',{type:'checkbox'}),from=el('input',{type:'time',value:pre.time||'18:00'}),to=el('input',{type:'time',value:pre.end||''}),place=el('input',{value:pre.place||''});
+ const plus2=()=>{const [h,m]=from.value.split(':').map(Number);to.value=String(Math.min(23,h+2)).padStart(2,'0')+':'+(h+2>23?'59':String(m).padStart(2,'0'))};from.onchange=plus2;if(!pre.end)plus2();
+ if((pre.photo||pre.note)&&!pre.time)all.checked=true;const times=el('div',{class:'two'},field('Von',from),field('Bis',to));times.hidden=all.checked;all.onchange=()=>times.hidden=all.checked;
  const save=el('button',{type:'submit',class:'primary'},'Eintragen');
  sheet(photo?'Bitte prüfen':'Termin',el('form',{onsubmit:async ev=>{ev.preventDefault();save.disabled=true;
   const when=all.checked?{start:{date:date.value},end:{date:addDays(date.value,1)}}:{start:{dateTime:date.value+'T'+from.value+':00',timeZone:'Europe/Berlin'},end:{dateTime:(to.value<=from.value?addDays(date.value,1):date.value)+'T'+to.value+':00',timeZone:'Europe/Berlin'}};
-  try{const made=await g.addEvent(cal.value,{summary:title.value.trim(),location:place.value.trim()||undefined,...when});if(!made?.id)throw Error('Google hat den Termin nicht bestätigt. Bitte im Kalender nachsehen.');$('sheet').close();toast('✓ Termin eingetragen: '+title.value);load()}catch(e){save.disabled=false;problem(e)}}},
+  try{const made=await g.addEvent(cal.value,{summary:title.value.trim(),location:place.value.trim()||undefined,description:pre.notes||undefined,...when});if(!made?.id)throw Error('Google hat den Termin nicht bestätigt. Bitte im Kalender nachsehen.');$('sheet').close();toast('✓ Termin eingetragen: '+title.value);load()}catch(e){save.disabled=false;problem(e)}}},
   photo,field('Titel',title),field('Kalender',cal),field('Datum',date),el('label',{},all,'Ganztägig'),times,field('Ort',place),el('div',{class:'actions'},save)));
+}
+/* Freie Eingabe: ein Satz, daraus Termin oder Aufgabe */
+const writableCals=()=>S.all.filter(c=>['owner','writer'].includes(c.accessRole));
+const calName=c=>c.summaryOverride||c.summary;
+/** Kalender aus dem Satz: genannter Name, bei „wir/uns“ der Familienkalender, sonst der übliche. */
+function noteCalendar(text){
+ const list=writableCals(),named=list.find(c=>calName(c).split(/\s+/).some(w=>w.length>3&&!/termine|arbeit|urlaub|babak|kalender/i.test(w)&&new RegExp('(?<![a-zäöüß])'+w.replace(/[^\wäöüÄÖÜß-]/g,'')+'(?![a-zäöüß])','i').test(text)));
+ return named||(/(?<![a-zäöüß])(wir|uns)(?![a-zäöüß])/i.test(text)&&list.find(c=>/familie/i.test(calName(c))))||list.find(c=>calName(c)===S.config?.standardKalender)||list[0];
+}
+function noteForm(){
+ const text=el('textarea',{rows:'4',placeholder:'z. B. Wir fahren morgen um 14 Uhr zum Palmengarten',autocapitalize:'sentences'}),preview=el('div',{'aria-live':'polite'});
+ let cal=null;
+ const show=()=>{
+  const raw=text.value.trim();if(!raw){preview.replaceChildren(sub('Tippe los oder nutze das Mikrofon auf der Tastatur.'));return}
+  const p=parseNote(raw,today()),c=noteCalendar(raw);cal=c?.id;
+  const data={...p,title:p.title||raw.slice(0,70),cal,note:true,notes:'Eingegeben in JARVIS: '+raw};
+  const task=btn('Als Aufgabe speichern',()=>orderForm({text:raw}),p.date?'':'primary');
+  if(!p.date){preview.replaceChildren(sub('Kein Datum erkannt. Sag z. B. „morgen“, „Freitag“ oder „am 5.1.“ – oder speichere es als Aufgabe.'),el('div',{class:'actions'},task));return}
+  const when=nice(p.date)+(p.time?' · '+p.time+(p.end?'–'+p.end:'')+' Uhr':' · ganztägig');
+  const save=btn('✓ Eintragen',async()=>{if(!cal){toast('Kalender noch nicht geladen.');return}save.disabled=true;
+   const end=p.end||(p.time?String(Math.min(23,+p.time.slice(0,2)+1)).padStart(2,'0')+(+p.time.slice(0,2)>=23?':59':p.time.slice(2)):'');
+   const span=p.time?{start:{dateTime:p.date+'T'+p.time+':00',timeZone:'Europe/Berlin'},end:{dateTime:(end<=p.time?addDays(p.date,1):p.date)+'T'+end+':00',timeZone:'Europe/Berlin'}}:{start:{date:p.date},end:{date:addDays(p.date,1)}};
+   try{const made=await g.addEvent(cal,{summary:data.title,location:p.place||undefined,description:data.notes,...span});if(!made?.id)throw Error('Google hat den Termin nicht bestätigt. Bitte im Kalender nachsehen.');
+    $('sheet').close();toast('✓ Eingetragen: '+data.title+' · '+when);load()}catch(e){save.disabled=false;problem(e)}},'primary');
+  preview.replaceChildren(card(el('p',{},data.title),sub(when),p.place?sub('📍 '+p.place):null,sub('Kalender: '+(c?calName(c):'noch nicht geladen'))),
+   el('div',{class:'actions'},save,btn('Ändern',()=>eventForm(data))),el('div',{class:'actions'},task));
+ };
+ text.oninput=show;show();
+ sheet('Einfach sagen',field('Was steht an?',text),preview);text.focus();
 }
 /* Foto: Texterkennung auf dem Gerät */
 let ocrLib;

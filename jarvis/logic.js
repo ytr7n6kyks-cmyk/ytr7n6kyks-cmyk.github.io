@@ -52,3 +52,40 @@ export function urgency(task,today){
  const label=days===null?'':days<0?'überfällig':days===0?'heute fällig':days===1?'morgen fällig':days<=14?'in '+days+' Tagen':'';
  return {critical,due,days,label};
 }
+/* Freie Eingabe: aus einem gesprochenen oder getippten Satz Datum, Uhrzeit, Ort und Titel lesen. Kein KI-Dienst, alles im Gerät. */
+const DAYS=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+const WORDS={ein:1,eins:1,zwei:2,drei:3,vier:4,fünf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwölf:12};
+const pad=n=>String(n).padStart(2,'0');
+export function parseNote(input,today){
+ let text=' '+String(input).replace(/\s+/g,' ').trim()+' ';const out={title:'',date:'',time:'',end:'',place:''};
+ const cut=m=>{text=text.replace(m,' ')};let m;
+ // Uhrzeiten mit Zahlwörtern („um drei“, „halb acht“) zuerst in Ziffern wandeln
+ text=text.replace(new RegExp('\\b(um|ab|gegen|bis|von|halb|nach|vor) ('+Object.keys(WORDS).join('|')+')(?= uhr| bis |[ ,.!?])(?! (?:tage|wochen|leute|personen|stunden))','gi'),(a,p,w)=>p+' '+WORDS[w.toLowerCase()]);
+ const later=/(nachmittags?|abends?)(?![a-zäöü])/i.test(text);
+ const clock=(h,min)=>{h=+h;if(later&&h<12)h+=12;return h<24&&+(min||0)<60?pad(h)+':'+pad(min||0):''};
+ const iso=(y,mo,d,given)=>{let r=`${y}-${pad(mo)}-${pad(d)}`;if(!given&&r<today)r=`${y+1}-${pad(mo)}-${pad(d)}`;return r};
+ // Datum
+ if(m=text.match(/\b(?:am |den )?(\d{1,2})\.\s?(\d{1,2})\.(\d{4}|\d{2})?(?!\d)(?! ?uhr)/i)){if(+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31){out.date=iso(m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):+today.slice(0,4),+m[2],+m[1],m[3]);cut(m[0])}}
+ if(!out.date&&(m=text.match(new RegExp('\\b(?:am |den )?(\\d{1,2})\\.? ?('+MONTHS.join('|')+')(?: (\\d{4}))?','i')))){out.date=iso(m[3]?+m[3]:+today.slice(0,4),MONTHS.indexOf(m[2].toLowerCase())+1,+m[1],m[3]);cut(m[0])}
+ if(!out.date&&(m=text.match(/(?<![a-zäöüß])übermorgen\b/i))){out.date=addDays(today,2);cut(m[0])}
+ if(!out.date&&(m=text.match(/\bin (\d{1,2}|einem|zwei|drei|vier|fünf) (tagen?|wochen?)\b/i))){const n=+m[1]||WORDS[m[1].toLowerCase()]||1;out.date=addDays(today,n*(/woche/i.test(m[2])?7:1));cut(m[0])}
+ if(!out.date&&(m=text.match(new RegExp('\\b(?:am |nächsten |nächste woche |kommenden |diesen )?('+DAYS.join('|')+')(?:morgen|mittag|nachmittag|abend)?\\b','i')))){const now=new Date(today+'T12:00:00Z').getUTCDay();out.date=addDays(today,(DAYS.indexOf(m[1].toLowerCase())-now+7)%7||7);cut(m[0])}
+ if(!out.date&&(m=text.match(/(?<!guten )\b(heute|morgen)\b( früh| vormittag| mittag| nachmittag| abend)?/i))){out.date=addDays(today,m[1].toLowerCase()==='morgen'?1:0);cut(m[0])}
+ // Uhrzeit: Bereich, halb/viertel, einzelne Angabe
+ const T='(\\d{1,2})(?:[:.](\\d{2}))?';
+ if(m=text.match(new RegExp('\\b(?:von |ab |um )?'+T+'(?: uhr)? ?(?:bis|-|–) ?(?:um )?'+T+'(?: ?uhr)?\\b','i'))){out.time=clock(m[1],m[2]);out.end=clock(m[3],m[4]);cut(m[0])}
+ else if(m=text.match(/\b(?:um |gegen |ab )?(halb|viertel vor|viertel nach) (\d{1,2})(?: uhr)?\b/i)){let h=+m[2],min=0;const k=m[1].toLowerCase();if(k==='halb'){h-=1;min=30}else if(k==='viertel vor'){h-=1;min=45}else min=15;if(h>0&&h<8&&!/früh|morgens/i.test(input))h+=12;out.time=clock(h,min);cut(m[0])}
+ else if(m=text.match(new RegExp('\\b(?:um |gegen |ab |bis )'+T+'(?: ?uhr)?\\b(?! ?(?:tage|wochen|leute|personen|\\.))','i'))||text.match(new RegExp('\\b'+T+' ?uhr\\b','i'))||text.match(/\b(\d{1,2}):(\d{2})\b/)){out.time=clock(m[1],m[2]);cut(m[0])}
+ // Ort: Straße mit Hausnummer, sonst das Ziel hinter „nach/in/bei/zum …“
+ const street=text.match(/((?:[A-ZÄÖÜ][\wäöüß-]*[ -])?[A-ZÄÖÜ]?[\wäöüß-]*(?:straße|str\.|strasse|weg|platz|allee|gasse|ring|ufer|damm) ?\d+ ?[a-z]?\b(?:,? \d{5} [A-ZÄÖÜ][\wäöüß-]+(?: am Main)?| in [A-ZÄÖÜ][\wäöüß-]+)?)/i);
+ const goal=text.match(/(?:\b[Nn]ach|\b[Ii]n|\b[Ii]ns|\b[Ii]m|\b[Bb]ei|\b[Bb]eim|\b[Zz]um|\b[Zz]ur|\b[Aa]uf dem|\b[Aa]uf den|\b[Aa]n der|\b[Aa]m) (?:(?:der|die|das|den|dem) )?((?:[A-ZÄÖÜ0-9][\wäöüß&'.-]*)(?: (?:am |an der |im |in |de |von |der )?[A-ZÄÖÜ0-9][\wäöüß&'-]*){0,4})/);
+ out.place=(street?.[1]||goal?.[1]||'').replace(/[.,!?]+$/,'').trim();
+ // Titel: ohne Anrede und Füllwörter
+ let t=text.replace(/\b(pass (mal )?auf|hallo|hey|hier|also|jarvis|bitte|mal|trag(e)? (mir |uns )?(bitte )?(ein|den termin)|erinner(e)? mich( daran)?|termin eintragen|neuer termin)\b,?/gi,' ')
+  .replace(/^[\s,.:;!-]*(dass |und |ich (will|möchte|muss|habe?) |wir (wollen|möchten|müssen|haben|werden|fahren|gehen) )+/i,m2=>/fahren/i.test(m2)?'Fahrt ':/gehen/i.test(m2)?'':'' )
+  .replace(/^\s*noch /i,'').replace(/\s+([,.!?])/g,'$1').replace(/\s+/g,' ').replace(/^[\s,.:;!-]+|[\s,.:;!-]+$/g,'').replace(/ (fahren|gehen)$/i,(a,v)=>/^Fahrt\b/.test(text)?'':a);
+ if(/\bfahren\b/i.test(input)&&out.place)t='Fahrt: '+out.place;
+ t=t.replace(/ eintragen$/i,'');
+ out.title=(t?t[0].toUpperCase()+t.slice(1):'').slice(0,70);
+ return out;
+}
