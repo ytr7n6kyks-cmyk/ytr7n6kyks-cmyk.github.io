@@ -30,6 +30,7 @@ jobs:
           echo "JARVIS Mobility Bridge" > site/index.html
           cp -R foodvault site/foodvault
           cp -R jarvis site/jarvis
+          cp -R fitness site/fitness
 
       - uses: actions/upload-pages-artifact@v5
         with:

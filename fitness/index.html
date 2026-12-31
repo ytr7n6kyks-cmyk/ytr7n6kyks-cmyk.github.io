@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Fitness-Cockpit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05202F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fitness">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png" type="image/png">
+<link rel="stylesheet" href="./style.css?v=1.0">
+</head>
+<body>
+<header class="top"><div><svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><circle class="a" cx="32" cy="32" r="29"/><polygon class="b" points="32,14 47.6,23 47.6,41 32,50 16.4,41 16.4,23"/><path class="c" d="M34.500 20 24 34h7l-1.500 10L40 30h-7z"/></svg>
+<div class="brand"><b>COCKPIT</b><span><i id="version"></i>created by Babak</span></div>
+<button id="light" type="button" data-color="red" aria-label="Aktualität anzeigen"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="light-label">Getrennt</span><small id="light-time"></small></button>
+<button class="ic" id="sync" aria-label="Aktualisieren"></button></div></header>
+<button id="update" type="button" hidden></button>
+<div class="head"><div><small id="kicker">Fitness-Cockpit</small><h1 id="title">Heute</h1></div><button class="ic" id="gear" aria-label="Einstellungen"></button></div>
+<main id="view"><noscript>Bitte JavaScript aktivieren, um das Cockpit zu öffnen.</noscript></main>
+<nav aria-label="Bereiche"><div id="tabs"></div></nav><div id="toast" role="status"></div>
+<dialog id="dFresh" aria-label="Aktualität"><div style="display:grid;gap:14px"><h2>Aktualität</h2><div id="frBody" style="display:grid;gap:10px"></div><button class="pri" id="frGo" type="button"></button><button type="button" data-close>Schließen</button></div></dialog>
+<dialog id="dPlan" aria-labelledby="plTitle"><div style="display:grid;gap:14px"><div><h2 id="plTitle"></h2><span class="sub" id="plText"></span></div><div id="plList"></div><div id="plMore"></div><button type="button" data-close>Schließen</button></div></dialog>
+<dialog id="dTrain"><form id="fTrain"><h2>Training nachtragen</h2>
+<label>Datum<input type="date" id="tDate" required></label>
+<label>Einheit<select id="tName"></select></label>
+<label>Dauer in Minuten (optional)<input id="tMin" type="number" inputmode="numeric" min="1" max="600"></label>
+<label>Notiz (optional)<input id="tNote" maxlength="200"></label>
+<div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
+<dialog id="dBody"><form id="fBody"><h2>Messung eintragen</h2>
+<label>Datum<input type="date" id="bDate" required></label><label>Uhrzeit<input type="time" id="bTime"></label>
+<label>Gewicht in kg<input id="bKg" inputmode="decimal" placeholder="z. B. 83,6"></label>
+<label>Körperfett in % (optional)<input id="bFat" inputmode="decimal" placeholder="z. B. 12,4"></label>
+<label>Körperfett ist<select id="bKind"><option>Messung</option><option>Schätzung</option></select></label>
+<label>Methode (optional)<input id="bHow" maxlength="60" placeholder="z. B. Tanita MC-780"></label>
+<div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
+<dialog id="dPhase"><form id="fPhase"><h2>Urlaub: Erhaltungsphase</h2><span class="sub">Überschreibt in diesem Zeitraum den Jahresplan. Danach gilt er automatisch wieder.</span>
+<label>Erster Tag<input type="date" id="pFrom" required></label><label>Letzter Tag<input type="date" id="pTo" required></label>
+<div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
+<script type="module" src="./app.js?v=1.0"></script>
+</body>
+</html>
