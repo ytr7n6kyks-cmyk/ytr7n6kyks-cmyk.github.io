@@ -26,6 +26,7 @@ form{display:grid;gap:12px}label{display:grid;gap:5px;font-size:14px;color:var(-
 #plList{display:grid;gap:6px}#plList button{display:flex;align-items:center;gap:12px;text-align:left;font-weight:400;padding:6px 12px 6px 6px;background:none;border:1px solid var(--line)}#plList button[aria-pressed=true]{border-color:var(--train);background:var(--well)}#plMore{display:grid;gap:8px}dialog{max-height:calc(100dvh - 32px);overflow:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .note button{flex:none}
+body{min-height:100vh;min-height:100dvh}
 /* Kopf der App */
 .top{position:sticky;top:0;z-index:5;background:linear-gradient(#05202FF7,#041724F2);padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 .top::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,var(--train),transparent)}
