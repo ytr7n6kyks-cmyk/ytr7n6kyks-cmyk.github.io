@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Fitness-Cockpit</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#05202F">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png" type="image/png">
-<link rel="stylesheet" href="./style.css?v=2.0.1">
+<link rel="stylesheet" href="./style.css?v=2.1">
 </head>
 <body>
 <header class="top"><div><svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><circle class="a" cx="32" cy="32" r="29"/><polygon class="b" points="32,14 47.6,23 47.6,41 32,50 16.4,41 16.4,23"/><path class="c" d="M34.500 20 24 34h7l-1.500 10L40 30h-7z"/></svg>
@@ -33,9 +33,10 @@
 <label>Übung<input id="xName" list="xList" maxlength="80" autocomplete="off" required><datalist id="xList"></datalist></label>
 <label>Gezählt wird<select id="xArt"><option value="kg">Gewicht und Wiederholungen</option><option value="wdh">nur Wiederholungen</option><option value="zeit">Zeit</option></select></label>
 <label>Pause in Sekunden<input id="xRest" type="number" inputmode="numeric" min="0" max="900" step="1"></label>
-<label>Supersatz<select id="xSS"><option value="">keiner</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
 <div id="xMove"><button type="button" data-l="xup">Nach oben</button><button type="button" data-l="xdn">Nach unten</button><button type="button" data-l="xdel" style="color:#F58A94">Entfernen</button></div>
 <div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Übernehmen</button></div></form></dialog>
+<dialog id="dSS" aria-labelledby="ssTitle"><div style="display:grid;gap:14px"><div><h2 id="ssTitle">Supersatz</h2><span class="sub" id="ssText"></span></div><div id="ssList"></div><button type="button" data-close>Abbrechen</button></div></dialog>
+<dialog id="dLook" aria-labelledby="lkTitle"><div style="display:grid;gap:14px"><h2 id="lkTitle"></h2><div id="lkBody" style="display:grid;gap:10px"></div><button type="button" data-close>Schließen</button></div></dialog>
 <dialog id="dTrain"><form id="fTrain"><h2>Training nachtragen</h2>
 <label>Datum<input type="date" id="tDate" required></label>
 <label>Einheit<select id="tName"></select></label>
@@ -53,6 +54,6 @@
 <dialog id="dPhase"><form id="fPhase"><h2>Urlaub: Erhaltungsphase</h2><span class="sub">Überschreibt in diesem Zeitraum den Jahresplan. Danach gilt er automatisch wieder.</span>
 <label>Erster Tag<input type="date" id="pFrom" required></label><label>Letzter Tag<input type="date" id="pTo" required></label>
 <div class="row"><button type="button" class="grow" data-close>Abbrechen</button><button class="pri grow">Speichern</button></div></form></dialog>
-<script type="module" src="./app.js?v=2.0.1"></script>
+<script type="module" src="./app.js?v=2.1"></script>
 </body>
 </html>

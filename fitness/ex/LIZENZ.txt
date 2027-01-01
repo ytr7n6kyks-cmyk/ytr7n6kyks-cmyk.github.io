@@ -1,0 +1,11 @@
+Übungsbilder des Fitness-Cockpits
+
+Die meisten Zeichnungen stammen aus dem Projekt Everkinetic (everkinetic.com),
+Datenbestand: https://github.com/everkinetic/data
+Lizenz: Creative Commons Attribution-ShareAlike 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+Änderungen: Linien umgefärbt, Hintergrund entfernt, verkleinert und in WebP umgewandelt.
+Die geänderten Bilder stehen unter derselben Lizenz.
+
+Selbst gezeichnet, ebenfalls unter CC BY-SA 4.0:
+bulgarian-split-squat, cable-pull-through, face-pull, hip-90-90, hollow-rock, jump-squat,
+knee-raise, plank, plank-balance, russian-twist, shoulder-taps, toes-to-bar
