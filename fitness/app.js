@@ -1,7 +1,7 @@
 // Fitness-Cockpit als eigenständige Web-App. Alle Werte stehen in der privaten Google-Tabelle, im Code stehen keine.
-import * as g from './google.js?v=2.2';
-import {init} from './lift.js?v=2.2';
-const VERSION='2.2',DAY=864e5,CACHE='fitness-daten';
+import * as g from './google.js?v=2.3';
+import {init} from './lift.js?v=2.3';
+const VERSION='2.3',DAY=864e5,CACHE='fitness-daten';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>{s=String(s??'').trim();if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const de=(n,d=0)=>n==null?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
