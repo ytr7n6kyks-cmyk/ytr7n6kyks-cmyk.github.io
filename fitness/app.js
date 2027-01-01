@@ -1,6 +1,6 @@
 // Fitness-Cockpit als eigenständige Web-App. Alle Werte stehen in der privaten Google-Tabelle, im Code stehen keine.
-import * as g from './google.js?v=1.6';
-const VERSION='1.6',DAY=864e5,CACHE='fitness-daten';
+import * as g from './google.js?v=1.6.1';
+const VERSION='1.6.1',DAY=864e5,CACHE='fitness-daten';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>{s=String(s??'').trim();if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const de=(n,d=0)=>n==null?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
@@ -10,7 +10,7 @@ const today=()=>nowParts().slice(0,10),D=s=>/^\d{4}-\d\d-\d\d/.test(s||'')?Date.
 const say=(d,o={weekday:'long',day:'numeric',month:'long'})=>new Date(d*DAY).toLocaleDateString('de-DE',{...o,timeZone:'UTC'}),short=d=>say(d,{day:'numeric',month:'short'});
 const monday=d=>d-(wd(d)+6)%7,week=d=>{const t=monday(d)+3,y=new Date(t*DAY).getUTCFullYear();return 1+Math.floor((t-Date.UTC(y,0,1)/DAY)/7)};
 const N=[['Kalorien','#5CF0AA','kcal'],['Protein','#5FDDF7','g'],['Kohlenhydrate','#35A5CF','g'],['Fett','#B9F1FF','g'],['Ballaststoffe','#45C4CE','g']];
-const P=[['Ruhetag','Erholung','Ruhe','moon'],['Unterkörper 1','Quadrizeps','Kraft','squat'],['Oberkörper 2','Rücken, Brust, Schultern','Kraft','bar'],['Zone 2','Lockerer Ausdauerlauf','Kardio','heart'],['Unterkörper 2','Hintere Muskelkette','Kraft','squat'],['Oberkörper 1','Rücken, Brust, Schultern','Kraft','bar'],['Sprinttraining','Intensive Intervalle','Kardio','bolt']];
+const P=[['Ruhetag','Erholung','Ruhe','moon'],['Unterkörper 1','Quadrizeps','Kraft','squat'],['Oberkörper 1','Rücken, Brust, Schultern','Kraft','bar'],['Zone 2','Lockerer Ausdauerlauf','Kardio','heart'],['Unterkörper 2','Hintere Muskelkette','Kraft','squat'],['Oberkörper 2','Rücken, Brust, Schultern','Kraft','bar'],['Sprinttraining','Intensive Intervalle','Kardio','bolt']];
 const O={Ruhe:['Ruhetag','laut Tracker','Ruhe','moon'],Kraft:['Krafttraining','laut Tracker','Kraft','bar'],Kardio:['Kardio','laut Tracker','Kardio','heart']};
 const HUE=n=>/^Ruhe/.test(n)?'#7F9AA9':'#5FDDF7',OPEN='#F58A94',hue=(d,u)=>u.done?'#5CF0AA':d<=D(today())&&u.type!=='Ruhe'?OPEN:HUE(u.name),SHADE=n=>({Unterkörper:'#35A5CF','Zone 2':'#5CF0AA',Sprint:'#B9F1FF',Sonstige:'#7F9AA9'})[n]||'#5FDDF7';
 const I={squat:'M2 7h20M4.5 4v6M19.5 4v6M13.4 3.400a1.400 1.400 0 1 1-2.800 0 1.400 1.400 0 0 1 2.800 0zM12 8v5.500l-4.500 2.500 1 5.500M12 13.500l4.500 2.500-1 5.500',bar:'M7 12h10M4 9v6M7 6v12M17 6v12M20 9v6',heart:'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11zM6 11.5h3l1.5-2.5 2.5 5 1.5-2.500H18',bolt:'M13 2 5 13.500h6L10 22l9-12h-6.500z',moon:'M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500z',home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',food:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',body:'M4 4h16v16H4zM8 9.500a5.500 5.500 0 0 1 8 0L14 12h-4z',stat:'M5 20v-7M12 20V5M19 20v-11',gear:'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',sync:'M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15M20 20v-5h-5',l:'M15 5l-7 7 7 7',r:'M9 5l7 7-7 7',ok:'M5 12.500l4.500 4.500L19 7.500'};
