@@ -1,6 +1,6 @@
 // Krafttraining: Pläne, Trainingsmodus, Fortschritt je Übung und Übernahme aus Hevy.
 // Ein laufendes Training liegt auf dem Gerät und wird erst beim Beenden übertragen. Nicht Übertragenes bleibt in der Warteschlange.
-import IMG from './ex.js?v=2.1';
+import IMG from './ex.js?v=2.1.1';
 const DRAFT='fitness-workout',QUEUE='fitness-queue',LOG='Kraftlog!A1:L1',PLAN='Plan!A1:I1';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const S=d=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,CUP=S('M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8M10 20c0-1.500.8-2 2-2s2 .5 2 2'),OKI=S('M5 12.500l4.500 4.500L19 7.500'),PLAY=S('M8 5l11 7-11 7z'),STOP=S('M7 7h10v10H7z'),DOTS=S('M5 12h.01M12 12h.01M19 12h.01'),BAR=S('M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12'),DOWN=S('M5 9l7 7 7-7');
