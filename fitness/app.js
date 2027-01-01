@@ -1,7 +1,7 @@
 // Fitness-Cockpit als eigenständige Web-App. Alle Werte stehen in der privaten Google-Tabelle, im Code stehen keine.
-import * as g from './google.js?v=2.4';
-import {init} from './lift.js?v=2.4';
-const VERSION='2.4',DAY=864e5,CACHE='fitness-daten';
+import * as g from './google.js?v=2.5';
+import {init} from './lift.js?v=2.5';
+const VERSION='2.5',DAY=864e5,CACHE='fitness-daten';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>{s=String(s??'').trim();if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const de=(n,d=0)=>n==null?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
@@ -68,9 +68,15 @@ const head=(t,r='')=>`<div class="row"><h2>${t}</h2><small>${r}</small></div>`;
 const kpi=(v,l)=>`<div><div class="big">${v}</div><small>${l}</small></div>`;
 const tile=(u,h=HUE(u.name))=>`<div class="tile" style="background:${h}26;color:${h}">${ic(u.icon)}</div>`;
 const week7=t=>`<div class="week">${[...Array(7)].map((_,i)=>{const e=monday(t)+i,u=unit(e),h=hue(e,u);return`<button data-plan="${e}" aria-label="${say(e)}: ${esc(u.name)}${u.done?', erledigt':''}, ändern"><${e===t?'b':'span class="sub"'}>${say(e,{weekday:'short'})}</${e===t?'b':'span'}><div class="dot" style="background:${u.done?'#5CF0AA':h+'33'};color:${u.done?'#0B0C0F':h};border-color:${e===t?'#FFF':'transparent'}">${ic(u.done?'ok':u.icon)}</div></button>`}).join('')}</div>`;
+// Über 100 %: Die zweite Runde liegt heller auf dem eigenen Ring, ihr Kopf wirft einen weichen Schatten nach vorn.
+const lighter=(c,k)=>'#'+[1,3,5].map(i=>{const v=parseInt(c.slice(i,i+2),16);return Math.round(v+(255-v)*k).toString(16).padStart(2,'0')}).join('');
+function lapSvg(c,r,w,f,n){const P=a=>(70+r*Math.cos(a)).toFixed(2)+' '+(70+r*Math.sin(a)).toFixed(2),A=(a,b,x)=>`<path d="M${P(a)}A${r} ${r} 0 0 1 ${P(b)}" ${x}/>`,h=f*2*Math.PI;let o='';
+  const seg=(x,y)=>{for(let k=x;k<y;k++)o+=A(h*k/n,h*(k+1)/n,`stroke="${lighter(c,.42*(k+1)/n)}"`)},m=n>4?14:5;
+  seg(0,n/2);for(let k=m;k;k--)o+=A(h-.01,h+k/m*.7*w/r,`stroke="#00070C" stroke-opacity="${m>5?.085:.2}"`);seg(n/2,n);
+  return`<g class="lp">${o}</g>`}
 function ringSvg(v,size,label,only=-1,delay=0){let o='';const list=only<0?N.slice(0,v.length).map((n,i)=>[n[1],64-11*i,v[i]]):[[N[only][1],58,v[only]]];
   list.forEach(([c,r,s],i)=>{const C=2*Math.PI*r;s=s||0;o+=`<circle cx="70" cy="70" r="${r}" stroke="${c}" opacity=".22"/>`;if(!(s>0))return;let g=`<circle class="sw" cx="70" cy="70" r="${r}" stroke="${c}" stroke-dasharray="${(Math.min(s,1)*C).toFixed(1)} ${(C+1).toFixed(1)}"/>`;
-    if(s>1.005){const a=(s%1||1)*2*Math.PI;g+=`<circle class="dt" cx="${(70+r*Math.cos(a)).toFixed(1)}" cy="${(70+r*Math.sin(a)).toFixed(1)}" r="${only<0?2.6:5}" fill="#101318" stroke="none"/>`}
+    if(s>1.005)g+=lapSvg(c,r,only<0?9:17,s%1||1,size<120?4:14);
     o+=`<g class="sp" style="--d:${delay+i*70}ms">${g}</g>`});
   return`<svg width="${size}" height="${size}" viewBox="0 0 140 140" fill="none" stroke-width="${only<0?9:17}" stroke-linecap="round" role="img" aria-label="${label}" style="flex:none"><g transform="rotate(-90 70 70)">${o}</g>${only>=0&&v[only]!=null?`<text x="70" y="70" dy=".35em" text-anchor="middle" fill="#F1FAFF" stroke="none" font-size="${size<120?36:27}" font-weight="700">${Math.round(100*v[only])}${size<120?'':' %'}</text>`:''}</svg>`}
 const ringSay=v=>N.map(([n],i)=>n+' '+(v[i]!=null?Math.round(100*v[i])+' Prozent':'ohne Wert')).join(', ');
@@ -124,7 +130,7 @@ function bilanz(t){const p=period(per,off,t),b=balance(p.a,p.z,t),first=firstDay
     (T.n?`<div style="text-align:center"><div style="font-size:34px;line-height:1.15;font-weight:700">${sign(i?T.diff/T.n:T.diff,0,u)}${i?'<span class="sub"> pro Tag</span>':''}</div><span class="sub">${i?`im Schnitt ${de(T.e/T.n)} ${u}, ${i===4?'mindestens ':'Ziel '}${de(T.g/T.n)} ${u}${B.n?`<br>${prev}: ${de(B.e/B.n)} ${u}`:''}`:`Kalorienbilanz aus ${T.n} ${T.n===1?'Tag':'Tagen'}<br>${de(T.e)} gegessen, ${de(T.g)} geplant${B.n?`<br>Schnitt ${de(T.e/T.n)} pro Tag, ${prev} ${de(B.e/B.n)}`:''}`}</span></div>`:'<span class="sub">Für diesen Nährstoff fehlen Werte oder Ziele.</span>')+
     (nut<0?`<div class="lgd">${N.map(([n,c,x],k)=>`<button data-nut="${k}"><b style="color:${c}">${n}</b><span>${S[k].n?`<b>${de(S[k].e/S[k].n)}</b> <span class="sub">/ ${de(S[k].g/S[k].n)} ${x}</span>`:'–'}</span><em>${S[k].n?de(100*S[k].e/S[k].g)+' %':''}</em></button>`).join('')}</div>`:T.n?`<div class="two three" style="text-align:center">${(i===4?['ok','lo']:['lo','ok','hi']).map(k=>`<div data-k="${k}"><div class="big">${T[k]}</div><small>${T[k]===1?'Tag':'Tage'} ${word(k,i)}</small></div>`).join('')}${T.unk?`<div><div class="big">${T.unk}</div><small>${T.unk===1?'Tag':'Tage'} unvollständig</small></div>`:''}</div>`:'')
     :'<span class="sub">In diesem Zeitraum gibt es noch keine abgeschlossenen Tage.</span>'))+
-   (b.list.length||b.open?card(head(per==='jahr'?'Monate':'Tage',nut<0?'alle Nährstoffe':N[i][0]+', % vom Ziel')+grid+'<small>Voller Ring heißt Ziel erreicht, der dunkle Punkt zeigt, wie weit du darüber liegst. Tippe auf einen Ring für Details.</small>'+(b.nogoal?`<small>${D7(b.nogoal)} ohne bestätigten Tagestyp ${b.nogoal===1?'zählt':'zählen'} nicht mit.</small>`:'')+find):'')+
+   (b.list.length||b.open?card(head(per==='jahr'?'Monate':'Tage',nut<0?'alle Nährstoffe':N[i][0]+', % vom Ziel')+grid+'<small>Voller Ring heißt Ziel erreicht, darüber läuft er heller über sich selbst weiter. Tippe auf einen Ring für Details.</small>'+(b.nogoal?`<small>${D7(b.nogoal)} ohne bestätigten Tagestyp ${b.nogoal===1?'zählt':'zählen'} nicht mit.</small>`:'')+find):'')+
    (rows?card(head(N[i][0]+' '+({woche:'nach Tagen',monat:'nach Wochen',jahr:'nach Monaten'}[per]))+rows):'')+
    '<small>„Im Ziel“ heißt höchstens 5 % neben dem Kalorienziel und höchstens 10 % neben dem Ziel für Protein, Kohlenhydrate und Fett. Bei Ballaststoffen zählt das Mindestziel.</small>'}
 // Workouts aus Apple Fitness: eine Zeile je Einheit im Blatt „Workouts“
