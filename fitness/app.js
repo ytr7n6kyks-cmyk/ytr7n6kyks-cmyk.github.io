@@ -1,6 +1,7 @@
 // Fitness-Cockpit als eigenständige Web-App. Alle Werte stehen in der privaten Google-Tabelle, im Code stehen keine.
-import * as g from './google.js?v=1.6.1';
-const VERSION='1.6.1',DAY=864e5,CACHE='fitness-daten';
+import * as g from './google.js?v=2.0';
+import {init} from './lift.js?v=2.0';
+const VERSION='2.0',DAY=864e5,CACHE='fitness-daten';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>{s=String(s??'').trim();if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const de=(n,d=0)=>n==null?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
@@ -19,8 +20,8 @@ const TABS=[['uebersicht','home','Übersicht'],['training','bar','Training'],['e
 let db=null,at=0,stand='',err='',again=false,update=null,tab='uebersicht',wk=0,day=0,metric='kg',span=30,sspan=30,busy=false,fview='tag',per='woche',off=0,mper='alle',moff=0,query='',more=40,nut=-1,tview='plan',wtype='Zone 2',wmet='eff',wspan=365,koff=0,kmet='Volumen';
 
 // Daten
-const RANGES={tage:'Tage!A2:S',mahl:'Mahlzeiten!A2:N',ziele:'Ziele!A2:I',phasen:'Phasen!A2:G',koerper:'Körper!A2:J',training:'Training!A2:I',start:'Startstand!A2:D',work:'Workouts!A2:Y',kraft:'Kraft!A2:I'};
-const DATES={tage:[0],mahl:[1],ziele:[2],phasen:[2,3],koerper:[0],training:[1],start:[2],work:[1],kraft:[1]}; // Spalten mit Datum: auch als Tabellen-Zahl lesbar
+const RANGES={tage:'Tage!A2:S',mahl:'Mahlzeiten!A2:N',ziele:'Ziele!A2:I',phasen:'Phasen!A2:G',koerper:'Körper!A2:J',training:'Training!A2:I',start:'Startstand!A2:D',work:'Workouts!A2:Y',kraft:'Kraft!A2:I',plan:'Plan!A2:I',log:'Kraftlog!A2:L'};
+const DATES={tage:[0],mahl:[1],ziele:[2],phasen:[2,3],koerper:[0],training:[1],start:[2],work:[1],kraft:[1],log:[1]}; // Spalten mit Datum: auch als Tabellen-Zahl lesbar
 const dates=(k,rows)=>rows.map(r=>r.map((v,i)=>DATES[k]?.includes(i)&&/^\d{5}(\.\d+)?$/.test(v)?iso(Math.floor(v)-25569):v));
 const clock=t=>{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'short'}).format(new Date(t));return p.slice(0,10)===today()?p.slice(11):short(D(p))+', '+p.slice(11)};
 const height=()=>num(db.start.find(r=>r[0]==='Körpergröße m')?.[1]);
@@ -32,6 +33,7 @@ async function load(){
     const got=await g.read(Object.values(RANGES)),d=Object.fromEntries(Object.keys(RANGES).map((k,i)=>[k,dates(k,got[i])]));
     if(!d.tage.length)throw Error('Das Blatt „Tage“ ist leer');
     db=d;at=Date.now();stand=clock(at);err='';try{localStorage.setItem(CACHE,JSON.stringify({at,db}))}catch{}
+    lift.flush(true);
   }catch(e){err=e.name==='TimeoutError'||e instanceof TypeError?'Keine Internetverbindung.':e.message||'Die Tabelle ist gerade nicht erreichbar.'}}while(again);
   busy=false;document.body.classList.remove('busy');render();
 }
@@ -144,7 +146,7 @@ function auswertung(t){const all=works();if(!all.length)return card('<h2>Noch ke
    (sel.length?card(head('Einheiten',sel.length+' erfasst')+sel.slice().reverse().slice(0,more).map(workItem).join('')+(sel.length>more?`<button data-morew>Weitere anzeigen</button>`:'')):'')}
 // Krafttraining: Monatsberichte aus Hevy, eine Zeile je Wert im Blatt „Kraft“
 const KM={Einheiten:v=>de(v),Dauer:v=>hours(v),Volumen:v=>de(v)+' kg',Sätze:v=>de(v)};
-const kd=m=>D(m+'-01'),kraftRows=()=>(db.kraft||[]).map(r=>({m:String(r[1]||'').slice(0,7),b:r[2],n:r[3],v:num(r[4]),u:r[5]||'',x:r[6]||''})).filter(r=>/^\d{4}-\d\d$/.test(r.m)&&r.n&&r.v!=null);
+const kd=m=>D(m+'-01'),kraftRows=()=>{const a=reportRows(),has=new Set(a.filter(q=>q.b==='Gesamt').map(q=>q.m));return a.concat(lift.months().filter(q=>!has.has(q.m)))},reportRows=()=>(db.kraft||[]).map(r=>({m:String(r[1]||'').slice(0,7),b:r[2],n:r[3],v:num(r[4]),u:r[5]||'',x:r[6]||''})).filter(r=>/^\d{4}-\d\d$/.test(r.m)&&r.n&&r.v!=null);
 function radar(now,old){const n=now.length,W=340,H=250,cx=W/2,cy=H/2+2,R=82,max=Math.max(...now.map(q=>q.v),...old.map(v=>v||0))||1,P=(k,f)=>[cx+R*f*Math.sin(2*Math.PI*k/n),cy-R*f*Math.cos(2*Math.PI*k/n)],poly=f=>now.map((q,k)=>P(k,f(k)).map(v=>v.toFixed(1)).join(',')).join(' ');
   return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Muskelverteilung: ${now.map(q=>esc(q.n)+' '+de(q.v)).join(', ')}">${[.25,.5,.75,1].map(f=>`<polygon points="${poly(()=>f)}" fill="none" stroke="#1C4A5F"/>`).join('')}${now.map((q,k)=>{const[x,y]=P(k,1);return`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#1C4A5F"/>`}).join('')}${old.some(v=>v)?`<polygon points="${poly(k=>(old[k]||0)/max)}" fill="none" stroke="#9DB4C1" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round"/>`:''}<g class="rd" style="transform-origin:${cx}px ${cy}px"><polygon points="${poly(k=>now[k].v/max)}" fill="#5FDDF7" fill-opacity=".28" stroke="#5FDDF7" stroke-width="3" stroke-linejoin="round"/>${now.map((q,k)=>{const[x,y]=P(k,q.v/max);return`<circle cx="${x}" cy="${y}" r="4" fill="#F1FAFF"/>`}).join('')}</g>${now.map((q,k)=>{const[x,y]=P(k,1.17),a=Math.abs(x-cx)<12?'middle':x>cx?'start':'end';return`<text x="${x.toFixed(1)}" y="${(y+5).toFixed(1)}" fill="#F1FAFF" font-size="14" font-weight="600" text-anchor="${a}">${esc(q.n)}</text>`}).join('')}</svg>`}
 function kraft(t){const all=kraftRows(),mon=[...new Set(all.map(q=>q.m))].sort();
@@ -186,14 +188,14 @@ const KIND={Kraft:'Krafttag',Kardio:'Kardiotag',Ruhe:'Ruhetag'};
 const V={
 uebersicht(t){const u=unit(t),m=unit(t+1),f=food(t),p=phase(t),b=latest(),[n,all]=count(t);
   return{title:'Heute',kicker:say(t),html:
-   `<section class="card stage" aria-label="Training heute" style="--c:${hue(t,u)}"><div class="row"><span style="zoom:1.6">${ic(u.done?'ok':u.icon)}</span><button class="day" data-plan="${t}" aria-label="Heute: ${esc(u.name)}, ändern"><span class="grow"><b style="font-size:19px">${esc(u.name)}</b><br><small>${moved(t)?'statt '+P[wd(t)][0]:esc(u.focus)}</small></span></button>${act(t,u)}</div></section>`+
+   `<section class="card stage" aria-label="Training heute" style="--c:${hue(t,u)}"><div class="row"><span style="zoom:1.6">${ic(u.done?'ok':u.icon)}</span><button class="day" data-plan="${t}" aria-label="Heute: ${esc(u.name)}, ändern"><span class="grow"><b style="font-size:19px">${esc(u.name)}</b><br><small>${moved(t)?'statt '+P[wd(t)][0]:esc(u.focus)}</small></span></button>${act(t,u)}</div>${!u.done&&u.type==='Kraft'&&lift.has(u.name)&&!lift.busy()?`<button class="pri" data-l="start" data-n="${esc(u.name)}">Training starten</button>`:''}</section>`+
    card(week7(t)+`<div class="row sub"><span>Morgen: <b style="color:var(--ink)">${esc(m.name)}</b></span><span>${n} von ${all} diese Woche</span></div>`)+
    card(head('Ernährung',status(f))+`<div class="row" style="justify-content:flex-start;gap:16px">${rings(f,142)}<div class="grow" style="display:grid;gap:8px">${N.map(([n,c,x],i)=>`<div class="row" style="gap:6px;font-size:14px"><b style="color:${c}">${['kcal','Protein','KH','Fett','Ballast.'][i]}</b><span><b>${val(f,i)}</b> <span class="sub">/ ${f.goal?de(f.goal[i]):'–'}${i?' g':''}</span></span></div>`).join('')}</div></div>`+
      (f.goal?`<span class="sub">${rest(f)}</span>`:`<span class="note">Für diese Phase gibt es noch keine bestätigten Ziele.</span>`)+(f.r&&f.state!=='abgeschlossen'&&f.r[1]!==u.type?`<span class="note">Heute ist ${KIND[u.type]}, dein Tracker rechnet noch mit ${KIND[f.r[1]]||esc(f.r[1])}. Sag ChatGPT Bescheid, dann passen die Ziele.</span>`:''))+
    (p&&p.left<=14?`<section class="note"><b>${esc(p.next||'Nächste Phase')} beginnt in ${p.left} ${p.left===1?'Tag':'Tagen'}.</b> Prüfe und bestätige die neuen Ziele mit deinem Tracker.</section>`:'')+
    (p?phaseCard(p,t):card(head('Phase')+'<span class="sub">Für heute ist keine Phase eingetragen.</span>'))+
    card(head('Körper',b.kg?.d?'gemessen '+short(b.kg.d):'Referenz, kein Messdatum')+`<div class="two">${kpi(de(b.kg?.kg,1)+' kg','Gewicht')}${kpi((b.fat?.est?'ca. ':'')+de(b.fat?.fat,1)+' %','Körperfett'+(b.fat?.est?', geschätzt':''))}</div>`)}},
-training(t){const tv=seg('tv',[['plan','Wochenplan'],['werte','Auswertung'],['kraft','Kraft']],tview);if(tview==='werte')return{title:'Training',kicker:'Workouts aus Apple Fitness',html:tv+auswertung(t)};if(tview==='kraft')return{title:'Training',kicker:'Krafttraining aus Hevy',html:tv+kraft(t)};const a=monday(t)+wk*7,[n,all]=count(a),so=a+6,z=unit(so);
+training(t){const tv=seg('tv',[['plan','Wochenplan'],['werte','Auswertung'],['kraft','Kraft']],tview);if(tview==='werte')return{title:'Training',kicker:'Workouts aus Apple Fitness',html:tv+auswertung(t)};if(tview==='kraft')return{title:'Training',kicker:'Krafttraining',html:tv+lift.page(t,()=>kraft(t))};const a=monday(t)+wk*7,[n,all]=count(a),so=a+6,z=unit(so);
   const rows=[...Array(7)].map((_,i)=>{const d=a+i,u=unit(d);return`<div class="row"><button class="day" data-plan="${d}" aria-label="${say(d)}: ${esc(u.name)}, ändern">${tile(u,hue(d,u))}<span class="grow"><b>${esc(u.name)}</b><br><small>${say(d,{weekday:'short',day:'numeric',month:'numeric'})}${d===t?' · heute':''} · ${moved(d)?'statt '+P[wd(d)][0]:esc(u.focus)}</small></span></button>${act(d,u)}</div>`}).join('');
   return{title:'Training',kicker:`Woche ${week(a)} · ${short(a)} bis ${short(a+6)}`,html:tv+
    card(`<div class="row">${kpi(`${n} von ${all}`,'Einheiten bestätigt')}<div class="row"><button class="ic" data-wk="-1" aria-label="Vorherige Woche">${ic('l')}</button><button class="ic" data-wk="1" aria-label="Nächste Woche">${ic('r')}</button></div></div>`)+card(rows+'<small>Tippe auf einen Tag, um ihn zu ändern.</small>')+
@@ -315,6 +317,7 @@ $('fBody').onsubmit=async e=>{e.preventDefault();const kg=num($('bKg').value),fa
   if(await write('append','Körper!A1:J1',[[$('bDate').value,$('bTime').value,kg??'',fat??'',kg?'Messung':'',fat?$('bKind').value:'',$('bHow').value.replace(/^[=+@-]+/,''),'App','',waist??'']],'Messung gespeichert')){e.target.reset();$('dBody').close()}};
 $('fPhase').onsubmit=async e=>{e.preventDefault();const a=$('pFrom').value,z=$('pTo').value,i=db.phasen.findIndex(p=>p[0]==='ER-2027-URLAUB');if(D(z)<D(a))return toast('Der letzte Tag liegt vor dem ersten');if(i<0)return;if(await write('update',`Phasen!C${i+2}:F${i+2}`,[[a,z,2,'Zeitraum bestätigt, Ziele offen']],'Urlaub eingetragen'))$('dPhase').close()};
 $('tName').innerHTML=[1,2,3,4,5,6].map(i=>`<option>${P[i][0]}</option>`).join('');$('sync').innerHTML=ic('sync');$('version').textContent='v'+VERSION;$('gear').innerHTML=ic('gear');
+const lift=init({$,g,D,iso,say,short,de,num,esc,card,head,kpi,seg,trend,toast,today,nowParts,hours,unit,load,signIn,db:()=>db,at:()=>at,redraw:()=>{if(db)render()}});
 const route=()=>go(location.hash.slice(1)||'uebersicht');addEventListener('hashchange',route);
 const idle=()=>!document.hidden&&!document.querySelector('dialog[open]');
 document.addEventListener('visibilitychange',()=>{if(idle()){render();load();offerUpdate()}});addEventListener('online',()=>{load();light()});addEventListener('offline',light);
