@@ -1,7 +1,7 @@
 // Fitness-Cockpit als eigenständige Web-App. Alle Werte stehen in der privaten Google-Tabelle, im Code stehen keine.
-import * as g from './google.js?v=2.1.1';
-import {init} from './lift.js?v=2.1.1';
-const VERSION='2.1.1',DAY=864e5,CACHE='fitness-daten';
+import * as g from './google.js?v=2.2';
+import {init} from './lift.js?v=2.2';
+const VERSION='2.2',DAY=864e5,CACHE='fitness-daten';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>{s=String(s??'').trim();if(!s)return null;const n=Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:null};
 const de=(n,d=0)=>n==null?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
@@ -20,7 +20,7 @@ const TABS=[['uebersicht','home','Übersicht'],['training','bar','Training'],['e
 let db=null,at=0,stand='',err='',again=false,update=null,tab='uebersicht',wk=0,day=0,metric='kg',span=30,sspan=30,busy=false,fview='tag',per='woche',off=0,mper='alle',moff=0,query='',more=40,nut=-1,tview='plan',wtype='Zone 2',wmet='eff',wspan=365,koff=0,kmet='Volumen';
 
 // Daten
-const RANGES={tage:'Tage!A2:S',mahl:'Mahlzeiten!A2:N',ziele:'Ziele!A2:I',phasen:'Phasen!A2:G',koerper:'Körper!A2:J',training:'Training!A2:I',start:'Startstand!A2:D',work:'Workouts!A2:Y',kraft:'Kraft!A2:I',plan:'Plan!A2:I',log:'Kraftlog!A2:L'};
+const RANGES={tage:'Tage!A2:S',mahl:'Mahlzeiten!A2:N',ziele:'Ziele!A2:I',phasen:'Phasen!A2:G',koerper:'Körper!A2:J',training:'Training!A2:I',start:'Startstand!A2:D',work:'Workouts!A2:Y',kraft:'Kraft!A2:I',plan:'Plan!A2:I',log:'Kraftlog!A2:L',eigen:'Übungen!A2:D'};
 const DATES={tage:[0],mahl:[1],ziele:[2],phasen:[2,3],koerper:[0],training:[1],start:[2],work:[1],kraft:[1],log:[1]}; // Spalten mit Datum: auch als Tabellen-Zahl lesbar
 const dates=(k,rows)=>rows.map(r=>r.map((v,i)=>DATES[k]?.includes(i)&&/^\d{5}(\.\d+)?$/.test(v)?iso(Math.floor(v)-25569):v));
 const clock=t=>{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'short'}).format(new Date(t));return p.slice(0,10)===today()?p.slice(11):short(D(p))+', '+p.slice(11)};
@@ -234,7 +234,7 @@ einstellungen(t){const v=db.phasen.find(p=>p[0]==='ER-2027-URLAUB');
    card(head('Phasen')+db.phasen.map(p=>`<div class="row"><div><b>${esc(p[1])}</b><br><small>${esc(p[5])}</small></div><small style="text-align:right">${p[2]?short(D(p[2]))+' '+p[2].slice(0,4)+'<br>bis '+short(D(p[3]))+' '+p[3].slice(0,4):'Datum fehlt'}</small></div>`).join('')+(v?`<button data-open="dPhase">Urlaub eintragen</button>`:''))+
    card(head('Tagesziele','Ruhe / Kardio / Kraft')+[...new Set(db.ziele.map(z=>z[0]))].map(n=>{const z=db.ziele.filter(x=>x[0]===n);return`<div><b>${esc(n)}</b> <small>${esc(z.at(-1)[8])}</small><br><span>${['Ruhe','Kardio','Kraft'].map(k=>de(num(z.filter(x=>x[1]===k).at(-1)?.[3]))).join(' / ')} kcal</span><br><small>Protein ${de(num(z.at(-1)[4]))} g · Fett ${de(num(z.at(-1)[6]))} g · Ballaststoffe ab ${de(num(z.at(-1)[7]))} g</small></div>`}).join('')+'<span class="sub">Ziele ändert dein Tracker erst nach deiner Zustimmung.</span>')+
    card(head('Wochenplan')+[1,2,3,4,5,6,0].map(i=>`<div class="row"><span>${['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][i]}</span><b>${P[i][0]}</b></div>`).join(''))+
-   card(head('Daten')+`<span class="sub">Alles liegt in deiner Google-Tabelle „Fitness-Cockpit Datenbank“. Ältere Stände stellst du dort über den Versionsverlauf wieder her.</span><button id="backup">Sicherung speichern</button><button id="logout">Von Google abmelden</button><small>Abmelden löscht nur die Kopie auf diesem Gerät. Die Tabelle bleibt unverändert.</small>`)+card(head('App','v'+VERSION)+'<span class="sub">created by Babak</span><small>Übungsbilder: <a href="./ex/LIZENZ.txt" style="color:inherit">Everkinetic, CC BY-SA 4.0</a>, umgefärbt. Fehlende selbst gezeichnet.</small>')}}
+   card(head('Daten')+`<span class="sub">Alles liegt in deiner Google-Tabelle „Fitness-Cockpit Datenbank“. Ältere Stände stellst du dort über den Versionsverlauf wieder her.</span><button id="backup">Sicherung speichern</button><button id="logout">Von Google abmelden</button><small>Abmelden löscht nur die Kopie auf diesem Gerät. Die Tabelle bleibt unverändert.</small>`)+card(head('App','v'+VERSION)+'<span class="sub">created by Babak</span><small>Übungsbilder: <a href="./ex/LIZENZ.txt" style="color:inherit">Everkinetic, CC BY-SA 4.0</a>, umgefärbt und mit Zielmuskel. Fehlende selbst gezeichnet.</small>')}}
 };
 const rest=f=>{const e=f.eaten||[0,0,0,0,0],r=f.goal[0]-e[0],p=f.goal[1]-e[1];return(r>=0?`Noch <b style="color:var(--ink)">${de(r)} kcal</b> offen`:`<b style="color:var(--ink)">${de(-r)} kcal</b> über Ziel`)+(p>0?`, <b style="color:var(--ink)">${de(p)} g Protein</b> fehlen`:', Proteinziel erreicht')};
 function cal(x){if(!x.length)return'<span class="sub">In diesem Zeitraum gibt es keine abgeschlossenen Tage.</span>';
