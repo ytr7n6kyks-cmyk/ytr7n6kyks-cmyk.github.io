@@ -1,6 +1,6 @@
 // Hält ausschließlich die App-Dateien offline bereit. Persönliche Daten liegen in IndexedDB, nie im Cache.
-const CACHE='foodvault-app-3.0.2',OCR='foodvault-ocr-1';
-const SHELL=['./','./index.html','./startup.js','./style.css','./app.js','./next.js','./recipe-options.js','./core.js','./search.js','./usability.js','./barcode.js','./categories.js','./meal-entry.js','./store.js','./merge.js','./drive.js','./share.js','./dialog.js','./photo-reader.js','./photo-crop.js','./ocr.js','./ocr-parser.js','./ocr-layout.js','./manifest.webmanifest','./emblem.png','./app-icon-180.png','./app-icon-192.png','./app-icon-512.png','./anleitung.html'];
+const CACHE='foodvault-app-3.1.0',OCR='foodvault-ocr-1';
+const SHELL=['./','./index.html','./startup.js','./style.css','./app.js','./next.js','./recipe-options.js','./core.js','./search.js','./usability.js','./barcode.js','./categories.js','./meal-entry.js','./store.js','./merge.js','./drive.js','./share.js','./dialog.js','./photo-reader.js','./photo-crop.js','./ocr.js','./ocr-parser.js','./ocr-layout.js','./manifest.webmanifest','./emblem-3.png','./fv-icon-180.png','./fv-icon-192.png','./fv-icon-512.png','./anleitung.html'];
 const root=new URL('./',self.location).href;
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(p=>new Request(p,{cache:'reload'}))))));
 self.addEventListener('message',e=>{if(e.data?.type==='ACTIVATE_UPDATE')self.skipWaiting();});
